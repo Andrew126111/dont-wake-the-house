@@ -6,6 +6,7 @@ import { Humanoid, type BedPose, type Look } from '../characters/Humanoid';
 import { CONFIG } from '../config';
 import { clamp, damp, smoothstep } from '../core/math';
 import type { House } from '../house/House';
+import type { RoomLight } from '../house/lights';
 import type { Noise, Listener } from '../noise/NoiseSystem';
 import type { Captions } from '../ui/Captions';
 import { Fsm } from './Fsm';
@@ -24,6 +25,8 @@ export interface ParentSetup {
   bed: BedPose;
   tuning: { gain: number; stirAt: number; wakeAt: number; calm: number; walk: number; looks: number; tired: number };
   torch: boolean;
+  /** Switches the room light on to look around, instead of carrying a torch. */
+  lamps: boolean;
   step: 'slipper' | 'bare';
   sleepSounds: { in: SoundName; out: SoundName; gain: number; rate: number; every: number; caption: string };
   lines: Record<'stir' | 'wake' | 'noise' | 'glimpse' | 'arrive' | 'nothing' | 'caught', string[]>;
@@ -57,6 +60,10 @@ export class Parent implements Listener {
   woken = 0;
   /** Runs instead of sleeping when something is due, such as a glass of water. */
   errand: { run(dt: number, t: number): boolean; done(): void } | null = null;
+  /** Below 1 while somebody else is already up and dealing with it. */
+  heed = 1;
+  private lamp: RoomLight | null = null;
+  private checkedLamp = '';
   private breathT = 0;
   private breathOut = false;
   private looks: { stand: THREE.Vector3; at: THREE.Vector3; stoop: number }[] = [];
@@ -84,7 +91,7 @@ export class Parent implements Listener {
       asleep: { enter: () => { this.rig.asleep = true; this.rig.up = 0; this.suspicion = 0; this.memory = null; this.breathT = 1.5; }, update: (dt) => this.asleep(dt) },
       stirring: { enter: () => this.stir(), update: (dt, t) => this.stirring(dt, t) },
       investigating: { enter: (from) => this.setOff(from), update: (dt) => this.investigating(dt) },
-      searching: { enter: () => this.planSearch(), update: (dt) => this.searching(dt), exit: () => { this.rig.stoop = 0; this.rig.scan = 0; } },
+      searching: { enter: () => this.planSearch(), update: (dt) => this.searching(dt), exit: (to) => { this.rig.stoop = 0; this.rig.scan = 0; if (to !== 'catching') this.dark(); } },
       returning: { enter: () => this.headHome(), update: (dt) => this.returning(dt) },
       routine: { enter: () => { this.rig.asleep = false; }, update: (dt, t) => this.routine(dt, t), exit: () => { this.errand?.done(); this.errand = null; } },
       catching: { enter: () => { this.mover.stop(); this.rig.stoop = 0; }, update: (dt, t) => this.catching(dt, t) },
@@ -113,7 +120,7 @@ export class Parent implements Listener {
     const { tuning } = this.setup, s = this.fsm.current;
     if (s === 'catching') return;
     if (!this.awake) {
-      this.arousal += strength * tuning.gain * (s === 'stirring' ? 1.35 : 1) * (1 + this.woken * (1 / tuning.tired - 1));
+      this.arousal += strength * tuning.gain * this.heed * (s === 'stirring' ? 1.35 : 1) * (1 + this.woken * (1 / tuning.tired - 1));
       this.memory = n.pos.clone();
       return;
     }
@@ -203,10 +210,41 @@ export class Parent implements Listener {
     if (!this.mover.moving || this.mover.stuck > 2.5) return 'searching';
   }
 
+  /** The light switch of the room they are standing in. */
+  private switchHere() {
+    const p = this.rig.pos, room = this.w.house.roomAt(p.x, p.y, p.z);
+    return this.w.house.switches.find((s) => s.room === room);
+  }
+  lightUp() {
+    const s = this.switchHere();
+    if (!s || s.light.on) return;
+    s.light.on = true;
+    this.lamp = s.light;
+    this.w.audio.play('switch', { pos: s.pos, gain: 0.7 });
+  }
+  dark() {
+    if (!this.lamp) return;
+    this.lamp.on = false;
+    this.lamp = null;
+    this.w.audio.play('switch', { pos: this.rig.head, gain: 0.6 });
+  }
+  /** Lights left burning get switched off, and grumbled about. */
+  private saveElectricity() {
+    const p = this.rig.pos, room = this.w.house.roomAt(p.x, p.y, p.z);
+    if (room === this.checkedLamp) return;
+    this.checkedLamp = room;
+    const s = this.switchHere();
+    if (!s?.light.on) return;
+    s.light.on = false;
+    this.w.audio.play('switch', { pos: s.pos, gain: 0.7 });
+    this.say('mutter', any(['Who left this on?', 'Lights off. Honestly.']));
+  }
+
   /** Pick a few places to look around where the noise was, preferring ones with somewhere to hide. */
   private planSearch() {
     const { house, nav } = this.w, p = this.rig.pos, room = house.roomAt(p.x, p.y, p.z);
     this.say('ask', any(this.setup.lines.arrive), 0.96);
+    if (this.setup.lamps) this.lightUp();
     this.looks = [];
     const near = (x: number, z: number) => Math.hypot(x - p.x, z - p.z);
     const hides = [
@@ -261,6 +299,7 @@ export class Parent implements Listener {
 
   private returning(dt: number): ParentState | void {
     if (this.mover.moving) {
+      this.saveElectricity();
       if (this.mover.stuck > 3) this.mover.goTo(this.setup.bed.stand);
       return;
     }

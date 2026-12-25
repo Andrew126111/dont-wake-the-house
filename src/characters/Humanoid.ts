@@ -115,7 +115,7 @@ export class Humanoid {
     const add = (name: string, f: (k: Kit) => void) => { p[name] = lit.part(f); };
     add('pelvis', (k) => {
       k.box(0.2 * H * b * 0.95, 0.12 * H, 0.13 * H * b, 0, -0.06 * H, 0, l.bottoms, { bevel: 0.035 });
-      if (l.robe !== undefined) k.part(new THREE.CylinderGeometry(0.105 * H * b, 0.155 * H * b, 0.3 * H, 16, 1).scale(1, 1, 0.82), [0, -0.12 * H, 0], l.robe).box(0.21 * H * b, 0.022 * H, 0.172 * H * b, 0, 0.012 * H, 0, l.trim, { bevel: 0.008 }).box(0.012, 0.2 * H, 0.01, 0.03 * H, -0.18 * H, 0.105 * H * b, l.trim, { rot: [0.12, 0, 0.05] });
+      if (l.robe !== undefined) k.part(new THREE.CylinderGeometry(0.108 * H * b, 0.172 * H * b, 0.32 * H, 18, 3).scale(1, 1, 0.98), [0, -0.13 * H, 0.006 * H], l.robe).cyl(0.112 * H * b, 0.114 * H * b, 0.022 * H, 0, 0.008 * H, 0, l.trim, { scale: [1, 1, 0.9] }, 18).box(0.012, 0.2 * H, 0.01, 0.03 * H, -0.18 * H, 0.105 * H * b, l.trim, { rot: [0.12, 0, 0.05] });
     });
     add('chest', (k) => {
       const c = l.robe ?? l.top;
@@ -135,7 +135,8 @@ export class Humanoid {
         for (let i = 0; i < 4; i++) k.box(0.0085 * H, 0.036 * H, 0.012 * H, (i - 1.5) * 0.0095 * H, -L.fore - 0.062 * H, 0.004, l.skin, { bevel: 0.004, rot: [-0.2, 0, 0] });
         k.box(0.01 * H, 0.032 * H, 0.012 * H, side * 0.023 * H, -L.fore - 0.035 * H, 0.008 * H, l.skin, { bevel: 0.004, rot: [-0.3, 0, side * 0.5] });
       });
-      add(`thigh${s}`, (k) => k.cyl(0.043 * H, 0.052 * H, L.thigh, 0, -L.thigh, 0, l.bottoms, {}, 10).ball(0.043 * H, 0, -L.thigh, 0, l.bottoms, {}, 1));
+      const leg = (l.robe === undefined ? 0.043 : 0.034) * H;
+      add(`thigh${s}`, (k) => k.cyl(leg, leg * 1.2, L.thigh, 0, -L.thigh, 0, l.bottoms, {}, 10).ball(leg, 0, -L.thigh, 0, l.bottoms, {}, 1));
       add(`shin${s}`, (k) => { k.cyl(0.032 * H, 0.043 * H, L.shin, 0, -L.shin, 0, l.bottoms, {}, 10).cyl(0.036 * H, 0.036 * H, 0.016 * H, 0, -L.shin * 0.99, 0, l.trim, {}, 10); });
       add(`foot${s}`, (k) => k.box(0.052 * H, 0.018 * H, 0.145 * H, 0, -L.ankle, 0.025 * H, l.trim, { bevel: 0.008 }).box(0.052 * H, 0.032 * H, 0.085 * H, 0, -L.ankle + 0.014 * H, 0.052 * H, l.shoes, { bevel: 0.014 }).ball(0.026 * H, 0, -0.006 * H, -0.01 * H, l.skin, {}, 1));
     }

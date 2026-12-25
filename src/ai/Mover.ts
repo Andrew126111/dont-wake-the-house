@@ -22,7 +22,7 @@ export class Mover {
   /** Always shut this one, even if it was found open. */
   home: Door | null = null;
 
-  constructor(private house: House, readonly nav: NavGrid, private body: Body, private turn = 3.4, private opensDoors = true) {}
+  constructor(private house: House, readonly nav: NavGrid, private body: Body, private turn = 3.4, public opensDoors = true) {}
 
   get moving() {
     return this.i < this.path.length;
@@ -49,6 +49,11 @@ export class Mover {
       a = b;
     }
     return true;
+  }
+
+  /** A shut door on the way that this body cannot open. */
+  get blocked() {
+    return !this.opensDoors && this.gates.some((g) => g.door.angle < 0.55);
   }
 
   stop() {

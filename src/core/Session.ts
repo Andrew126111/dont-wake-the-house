@@ -70,7 +70,7 @@ export class Session {
   private handPos = new THREE.Vector3();
 
   constructor(readonly services: Services, seed: number) {
-    const { camera, audio, captions } = services;
+    const { camera, audio, captions, note } = services;
     this.house = new House(seed);
     this.player = new Player(camera, this.house);
     this.acoustics = new Acoustics(this.house);
@@ -81,7 +81,7 @@ export class Session {
     this.items = new Items(this.house);
     this.throwables = new Throwables(this.house, this.scene);
     this.hiding = new Hiding(this.house, this.player);
-    this.family = new Household(this.house, audio, captions, this.foley, this.noise, new Visible(this.house, this.player, this.flashlight, this.hiding));
+    this.family = new Household(this.house, audio, captions, this.foley, this.noise, this.items, note, new Visible(this.house, this.player, this.flashlight, this.hiding));
     this.family.onCaught = (by) => this.caught(by);
     this.scene.add(this.family.object);
     this.interaction = new Interaction(this.house, this.player, (d) => this.tryLock(d));
@@ -136,6 +136,7 @@ export class Session {
       return note('Locked. The key must be somewhere in the house.');
     }
     d.locked = false;
+    this.family.rescan();
     audio.play('unlock', { pos: d.handle(), gain: 0.6 });
     this.noise.emit(d.handle(), 2.4, 'lock');
     note('The study is unlocked.');

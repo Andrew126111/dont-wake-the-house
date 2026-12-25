@@ -113,6 +113,11 @@ export class Foley {
     return this.acoustics.travel(from, this.player.camera.position);
   }
 
+  /** Something else in the house is making a racket. */
+  cover(name: string, amount: number, seconds: number) {
+    this.noise.mask(name, amount, seconds);
+  }
+
   /** Somebody else walking. Heard by the player only. */
   tread(pos: THREE.Vector3, kind: 'slipper' | 'paw' | 'bare', gain = 1) {
     const floor = this.house.floorAt(pos.x, pos.y, pos.z);

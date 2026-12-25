@@ -98,6 +98,24 @@ export const CONFIG = {
     },
     dad: { gain: 1.05, stirAt: 0.42, wakeAt: 1, calm: 0.045, walk: 1.12, looks: 3, tired: 0.93 },
     mom: { gain: 1.5, stirAt: 0.4, wakeAt: 1, calm: 0.05, walk: 1.2, looks: 2, tired: 0.93, water: [95, 170] as const },
+    ellie: {
+      gain: 1.25, stirAt: 0.4, calm: 0.05, walk: 1.0,
+      /** Seconds you get to fetch her a cookie. */
+      patience: 80,
+      /** How far away she can make you out once she is sitting up. */
+      sees: 5.5,
+      yell: 24,
+    },
+    dog: {
+      gain: 1.0, wakeAt: 0.55, calm: 0.05, walk: 0.95, trot: 1.9,
+      /** Biscuit notices you this close if nothing is in the way. */
+      notices: 3.4,
+      /** Seconds of growling before the first bark. */
+      growl: 3.4,
+      bark: 13,
+      /** How often he gets up and picks another bed. */
+      wander: [55, 105] as const,
+    },
     /** Seconds of warning between stirring and getting up, whatever happens. */
     stirLasts: 2.4,
     getUp: 3.6,

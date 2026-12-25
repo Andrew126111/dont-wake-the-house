@@ -16,7 +16,14 @@ export class NavGrid {
   /** 0 blocked, otherwise 1 + how tight the cell is. */
   private cost = new Float32Array(LAYER * 2);
 
-  constructor(house: House, readonly radius: number, height: number, allowed: (x: number, y: number, z: number) => boolean = () => true) {
+  constructor(private house: House, readonly radius: number, private height: number, private allowed: (x: number, y: number, z: number) => boolean = () => true) {
+    this.scan();
+  }
+
+  /** Look at the house again, for example after a locked door opens. */
+  scan() {
+    const { house, radius, height, allowed } = this;
+    this.cost.fill(0);
     const world = house.world;
     const solid = world.boxes.filter((b) => !b.moving);
     const free = (x: number, z: number, r: number, y0: number, y1: number) =>

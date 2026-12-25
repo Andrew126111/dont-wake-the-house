@@ -52,6 +52,7 @@ export class Lab extends Bot {
     hands.visible = false;
     this.s.house.showOnly(this.s.house.visibleRooms(c.position));
     this.s.family.object.children.forEach((o) => { o.visible = true; });
+    this.s.family.beam.light.shadow.needsUpdate = true;
     this.a.pipeline.render(this.s.scene, c, this.s.time);
     hands.visible = true;
     keep.decompose(c.position, c.quaternion, c.scale);
