@@ -180,8 +180,9 @@ export function plant(k: Kit, x: number, y: number, z: number, s = 1, seed = 1) 
   const rnd = makeRng(seed);
   k.cyl(0.1 * s, 0.075 * s, 0.16 * s, x, y, z, 0xa8593c, {}, 14).cyl(0.092 * s, 0.092 * s, 0.01, x, y + 0.145 * s, z, 0x2a1c14);
   for (let i = 0; i < 11; i++) {
-    const a = i * 2.4, lean = 0.25 + rnd() * 0.75, h = (0.2 + rnd() * 0.24) * s;
-    k.ball(0.05 * s, x + Math.cos(a) * lean * h * 0.7, y + 0.15 * s + h * 0.75, z + Math.sin(a) * lean * h * 0.7, i % 2 ? 0x3f6b45 : 0x55825a, { scale: [0.5, 2.6, 0.18], rot: [Math.sin(a) * lean, -a, -Math.cos(a) * lean] }, 1);
+    const a = i * 2.4, lean = 0.15 + rnd() * 0.75, h = (0.26 + rnd() * 0.26) * s;
+    // Every leaf grows out of the soil: modelled from its base, then leaned outwards.
+    k.part(new THREE.SphereGeometry(1, 7, 8).scale(0.007 * s, h / 2, 0.034 * s).translate(0, h / 2, 0), [x + Math.cos(a) * 0.03 * s, y + 0.14 * s, z - Math.sin(a) * 0.03 * s], i % 2 ? 0x3f6b45 : 0x55825a, { rot: [0, a, -lean] });
   }
 }
 

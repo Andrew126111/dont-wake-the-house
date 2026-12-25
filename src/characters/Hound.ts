@@ -73,7 +73,10 @@ export class Hound {
       ear.name = s < 0 ? 'earL' : 'earR';
       head.add(eye, ear);
     }
-    const jaw = this.lit.part((k) => k.box(0.06, 0.018, 0.1, 0, -0.01, 0.05, CREAM, { bevel: 0.008 }).box(0.036, 0.008, 0.085, 0, 0.007, 0.05, 0xd9727c, { bevel: 0.004 }));
+    const jaw = this.lit.part((k) => {
+      k.box(0.06, 0.018, 0.1, 0, -0.01, 0.05, CREAM, { bevel: 0.008 }).box(0.036, 0.008, 0.085, 0, 0.005, 0.045, 0xd9727c, { bevel: 0.004 });
+      for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.part(new THREE.ConeGeometry(0.0045, i ? 0.01 : 0.018, 5), [s * (0.02 + i * 0.002), i ? 0.012 : 0.015, 0.09 - i * 0.02], 0xfffaf0);
+    });
     jaw.position.set(0, -0.052, 0.05);
     jaw.name = 'jaw';
     head.add(jaw);
@@ -164,7 +167,7 @@ export class Hound {
     this.headYaw = damp(this.headYaw, hy, 6, dt);
     this.headPitch = damp(this.headPitch, hp, 6, dt);
     const rest = this.asleep ? 1 : 0, down = Math.max(this.sniff, rest, this.men * 0.55);
-    const neckDir = fwd.clone().applyAxisAngle(sky, this.headYaw * 0.4 + rest * 0.9).multiplyScalar(0.62 + down * 0.5).addScaledVector(sky, lerp(0.85, -0.5 + rest * 0.38, down)).normalize();
+    const neckDir = fwd.clone().applyAxisAngle(sky, this.headYaw * 0.4 + rest * 0.9).multiplyScalar(0.62 + down * 0.5).addScaledVector(sky, lerp(0.85, -0.5 + rest * 0.38 + this.men * (1 - rest) * 0.35, down)).normalize();
     const head = chest.clone().addScaledVector(neckDir, 0.2);
     head.y = Math.max(head.y, base + 0.085);
     this.neckAt.lerp(neckDir, dt ? 1 - Math.exp(-dt * 7) : 1);
@@ -175,7 +178,10 @@ export class Hound {
     face.y = -Math.tan(clamp(this.headPitch * (1 - rest), -1, 1.1));
     face.normalize();
     orient(p.neck, chest, head.clone().sub(chest).negate(), axis);
-    orient(p.head, head, sky.clone().addScaledVector(right, tilt).normalize().negate(), face);
+    // Crown at right angles to the nose, so the head really does look up and down.
+    const crown = sky.clone().addScaledVector(right, tilt);
+    crown.addScaledVector(face, -crown.dot(face)).normalize();
+    orient(p.head, head, crown.negate(), face);
     this.head.copy(head);
     this.jaw = damp(this.jaw, this.wagNow > 0.5 ? 0.35 + 0.15 * Math.sin(t * 9) : this.men * 0.15, 9, dt);
     for (const o of p.head.children) {
