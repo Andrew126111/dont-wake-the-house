@@ -9,7 +9,7 @@ const BLOOM_LEVELS = 5;
 const shader = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>, extra: Partial<THREE.ShaderMaterialParameters> = {}) =>
   new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
 
-/** Scene -> light shafts (half size) -> bloom -> tone map, grade, vignette and grain. */
+/** Scene -> light shafts (a third of the size) -> bloom -> tone map, grade, vignette and grain. */
 export class Pipeline {
   readonly renderer: THREE.WebGLRenderer;
   private scene: THREE.WebGLRenderTarget;
@@ -128,7 +128,7 @@ export class Pipeline {
     const pw = Math.max(2, Math.floor(w * pr)), ph = Math.max(2, Math.floor(h * pr));
     this.scene.setSize(pw, ph);
     const half = (n: number, k: number) => Math.max(1, Math.floor(n / 2 ** k));
-    this.volume.setSize(half(pw, 1), half(ph, 1));
+    this.volume.setSize(Math.max(1, Math.floor(pw / 3)), Math.max(1, Math.floor(ph / 3))); // soft enough that a third is plenty
     this.mips.forEach((m, i) => m.setSize(half(pw, i + 1), half(ph, i + 1)));
     this.finalMat.uniforms.uAspect.value = w / h;
     this.finalMat.uniforms.uVolTexel.value.set(1 / this.volume.width, 1 / this.volume.height);
