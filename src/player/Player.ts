@@ -22,6 +22,9 @@ export class Player {
   /** 0 when still, 1 at full walking speed. */
   moveAmount = 0;
   headBob = true;
+  /** Set while tucked into a wardrobe: no walking, and only a narrow view. */
+  perch: { yaw: number; range: number; eye: number } | null = null;
+  private glide: { path: THREE.Vector3[]; t: number; time: number; yaw: number | null; done: () => void } | null = null;
   onFootstep: (stance: Stance, speed: number) => void = () => {};
 
   private targetYaw = 0;
@@ -42,6 +45,19 @@ export class Player {
     this.pitch = this.targetPitch = pitch;
   }
 
+  /** Carry the body along a path, for climbing into things. */
+  glideTo(path: THREE.Vector3[], time: number, yaw: number | null, done: () => void) {
+    this.vel.set(0, 0);
+    this.glide = { path: [this.pos.clone(), ...path.map((p) => p.clone())], t: 0, time, yaw, done };
+  }
+  get gliding() {
+    return !!this.glide;
+  }
+  /** Down on hands and knees, not just on the way there. */
+  get isLow() {
+    return this.stance === 'crouch' && this.eye < P.crouchEye + 0.12;
+  }
+
   /** Turn the head without snapping. */
   lookTowards(yaw: number, pitch: number) {
     this.targetYaw += Math.atan2(Math.sin(yaw - this.targetYaw), Math.cos(yaw - this.targetYaw));
@@ -59,11 +75,36 @@ export class Player {
     const [dx, dy] = input.takeLook();
     this.targetYaw -= dx;
     this.targetPitch = clamp(this.targetPitch - dy, -P.maxPitch, P.maxPitch);
+    if (this.perch) {
+      const off = Math.atan2(Math.sin(this.targetYaw - this.perch.yaw), Math.cos(this.targetYaw - this.perch.yaw));
+      this.targetYaw = this.perch.yaw + clamp(off, -this.perch.range, this.perch.range);
+      this.yaw = this.targetYaw + Math.atan2(Math.sin(this.yaw - this.targetYaw), Math.cos(this.yaw - this.targetYaw));
+    }
     this.yaw = damp(this.yaw, this.targetYaw, P.lookSmoothing, dt);
     this.pitch = damp(this.pitch, this.targetPitch, P.lookSmoothing, dt);
   }
 
+  private slide(dt: number) {
+    const g = this.glide!;
+    g.t = Math.min(1, g.t + dt / g.time);
+    const e = smoothstep(0, 1, g.t) * (g.path.length - 1), i = Math.min(g.path.length - 2, Math.floor(e));
+    this.pos.lerpVectors(g.path[i], g.path[i + 1], e - i);
+    this.moveAmount = damp(this.moveAmount, g.t < 1 ? 0.5 : 0, 6, dt);
+    if (g.yaw !== null) this.lookTowards(this.targetYaw + Math.atan2(Math.sin(g.yaw - this.targetYaw), Math.cos(g.yaw - this.targetYaw)) * (1 - Math.exp(-dt * 6)), this.targetPitch * 0.95);
+    if (g.t >= 1) {
+      this.glide = null;
+      g.done();
+    }
+  }
+
   private move(dt: number, input: Input) {
+    if (this.glide) return this.slide(dt);
+    if (this.perch) {
+      this.vel.set(0, 0);
+      this.moveAmount = damp(this.moveAmount, 0, 8, dt);
+      this.stance = input.crouch ? 'crouch' : input.held('ShiftLeft', 'ShiftRight') ? 'tiptoe' : 'walk';
+      return;
+    }
     const { x, y, z } = this.pos;
     const canStand = this.world.isFree(x, z, P.radius * 0.95, y + 0.3, y + P.standEye + P.headroom);
     const crouched = input.crouch || (this.stance === 'crouch' && !canStand);
@@ -105,7 +146,8 @@ export class Player {
   private applyCamera(dt: number, input: Input) {
     const { x, y, z } = this.pos;
     let eye = { walk: P.standEye, tiptoe: P.tiptoeEye, crouch: P.crouchEye }[this.stance];
-    if (this.stance === 'crouch') {
+    if (this.perch) eye = this.perch.eye;
+    else if (this.stance === 'crouch') {
       // Duck further when something low is overhead or just ahead.
       const here = this.world.clearance(x, z, P.radius, y, P.crawlHeight);
       const ahead = this.world.clearance(x + this.vel.x * 0.55, z + this.vel.y * 0.55, P.radius, y, P.crawlHeight);
@@ -115,6 +157,7 @@ export class Player {
 
     const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
     let want = +input.held('KeyR') - +input.held('KeyQ');
+    if (this.perch || this.glide) want = 0;
     if (want) {
       // Do not lean the head through a wall.
       let reach = 0;

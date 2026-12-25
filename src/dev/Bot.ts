@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { NavGrid } from '../ai/NavGrid';
 import type { App } from '../core/App';
+import type { Interactable } from '../interaction/types';
 
 /**
  * Development only. Plays the game through the real controls so tests exercise the same path a person does:
@@ -51,5 +52,22 @@ export class Bot {
     this.run(0.2);
     const e = path[path.length - 1];
     return Math.hypot(e.x - pl.pos.x, e.z - pl.pos.z) + Math.abs(e.y - pl.pos.y);
+  }
+
+  /** Find somewhere to stand from which this thing can actually be pointed at. */
+  reach(it: Interactable) {
+    const s = this.app.session, pl = s.player, up = it.pos.y > 2.75 ? 3 : 0, p = it.pos.clone();
+    const spots: [number, number, number][] = [];
+    for (let x = p.x - 1.4; x <= p.x + 1.4; x += 0.2) for (let z = p.z - 1.4; z <= p.z + 1.4; z += 0.2) if (this.nav.walkable(x, up, z)) spots.push([x, z, Math.hypot(x - p.x, z - p.z)]);
+    spots.sort((a, b) => Math.abs(a[2] - 0.7) - Math.abs(b[2] - 0.7));
+    for (const [x, z] of spots) {
+      pl.place(x, up, z, 0);
+      pl.eye = 1.12;
+      this.app.step(0);
+      this.aim(it.pos);
+      for (let i = 0; i < 3; i++) this.app.step(1 / 20);
+      if (s.interaction.focus === it) return true;
+    }
+    return false;
   }
 }

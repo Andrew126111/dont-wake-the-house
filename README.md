@@ -15,7 +15,7 @@ npm run dev
 
 ## Progress
 
-Step 2 of 8: the whole house, with working doors, drawers, curtains and light switches. See the [floor plan](docs/FLOORPLAN.md) for the rest of the house.
+Step 3 of 8: the whole house, items to find and throw, hiding places, sound and noise. See the [floor plan](docs/FLOORPLAN.md) for the rest of the house.
 
 ## Code map
 

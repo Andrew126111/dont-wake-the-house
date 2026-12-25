@@ -44,7 +44,7 @@ function kidRoom(kit: Kit) {
   B.deskClutter(kit.at(0.8, 0.36, 0, 0.717));
   B.chair(kit.at(0.72, 0.92, 0.35));
   B.toyChest(kit.at(0.29, 2.2, HALF));
-  B.telescope(kit.at(0.62, 3.24, 1.15));
+  B.telescope(kit.at(0.82, 1.6, 1.15));
   F.wardrobe(kit.at(0.68, 3.83, Math.PI), 'your wardrobe', 1.1, 1.92, 0.55, 0x6c8794, 0x86a3b0, [C.red, C.blue, C.cream, C.green, C.mustard, 0x7d5a80, C.blue, C.red]);
   kit.at(0.68, 3.83, Math.PI).box(0.42, 0.2, 0.34, -0.26, 1.95, 0, 0xb08a5c, { rot: [0, 0.1, 0] }).box(0.44, 0.03, 0.36, -0.26, 2.13, 0, 0xc29c6b, { rot: [0, 0.1, 0] }).box(0.3, 0.13, 0.28, 0.27, 1.95, 0.02, C.red, { rot: [0, -0.2, 0] });
   B.dresser(kit.at(4.12, 3.9, Math.PI), 'kid-dresser');
@@ -116,8 +116,7 @@ function bathroom(kit: Kit) {
   F.picture(against(kit, 'e', 2.18, 0, 1.4), 0.28, 0.34, 'sea', C.white);
   F.radiator(against(kit, 's', 6.95, 0.07), 0.5);
   F.plant(kit.at(0, 0), 7.18, 0, 1.05, 0.9, 4);
-  // Bath toys along the edge, scales, loo roll.
-  kit.at(5.28, 0.78).ball(0.04, 0, 0.56, 0, C.mustard, { surface: 'satin', scale: [1.2, 0.8, 1] }).ball(0.026, 0.03, 0.605, 0, C.mustard, { surface: 'satin' }).box(0.02, 0.008, 0.02, 0.06, 0.6, 0, 0xd9772f);
+  // Scales, loo roll.
   kit.at(6.75, 3.0).box(0.3, 0.05, 0.3, 0, 0, 0, 0xdfe3e0, { surface: 'satin', bevel: 0.02 }).box(0.09, 0.004, 0.05, 0, 0.05, -0.08, 0x1c2023, { bevel: 0 });
   kit.at(7.25, 0.95).part(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 14), [0, 0.7, 0], C.white, { rot: [HALF, 0, 0] });
   for (let i = 0; i < 3; i++) against(kit, 'e', 3.55 + i * 0.12, 0, 1.4).cyl(0.007, 0.007, 0.05, 0, 0, 0.03, C.brass, { surface: 'metal', rot: [HALF, 0, 0] }, 7);
@@ -267,7 +266,6 @@ function parentsRoom(kit: Kit) {
   for (const x of [-0.52, 0.52]) for (const z of [-0.13, 0.13]) b.cyl(0.022, 0.016, 0.32, x, 0, z, C.dark, {}, 8);
   b.box(0.36, 0.05, 0.28, -0.3, 0.44, 0, C.red, { bevel: 0.02, rot: [0, 0.2, 0] }).box(0.34, 0.05, 0.26, 0.2, 0.44, 0, C.blue, { bevel: 0.02 });
   b.solid(1.2, 0.44, 0.38, 0, 0, 0);
-  F.sofa(kit.at(13.2, 9.5, Math.PI), 0.9, 0x9fb0ba, [C.red]);
   F.basket(kit.at(7.95, 6.2), 0, 0, 0.21, 0.55, [C.cream, C.blue, 0x9fb0ba]);
   F.rugRect(kit.at(10.0, 7.4), 1.6, 1.1, [0x3f5260, 0x9fb0ba, 0x3f5260]);
   // Secret photograph propped on the dresser.

@@ -35,8 +35,8 @@ export class Interaction {
       this.to.subVectors(it.pos, eye);
       const d = this.to.length();
       if (d > (it.reach ?? REACH) || d < 0.05) continue;
-      const off = Math.acos(Math.min(1, this.to.dot(this.dir) / d)) - Math.atan(it.radius / d);
-      if (off >= score || it.prompt() === null) continue;
+      const off = Math.max(0, Math.acos(Math.min(1, this.to.dot(this.dir) / d)) - Math.atan(it.radius / d)) - (it.priority ?? 0);
+      if (off + (it.priority ?? 0) > 0.16 || off >= score || it.prompt() === null) continue;
       const hit = this.house.world.raycast(eye.x, eye.y, eye.z, it.pos.x, it.pos.y, it.pos.z);
       if (hit < d - 0.32) continue;
       best = it;
@@ -45,13 +45,20 @@ export class Interaction {
     return best;
   }
 
+  drop() {
+    if (this.held) this.held.held = false;
+    this.held = null;
+  }
+
+  /** E was pressed with nothing in reach. */
+  onEmpty: () => void = () => {};
+
   update(input: Input) {
     if (this.held) {
       const d = this.held;
       const far = d.handle(this.to).distanceTo(this.player.camera.position) > 1.9;
       if (!input.held('KeyE') || !this.enabled || far) {
-        d.held = false;
-        this.held = null;
+        this.drop();
       } else {
         // Forward always pushes away from you; which way that turns the door depends on your side.
         const [, dy] = input.takeLook();
@@ -63,7 +70,8 @@ export class Interaction {
       }
     }
     this.focus = this.enabled ? this.pick() : null;
-    if (!this.focus || !input.justPressed('KeyE')) return;
+    if (!input.justPressed('KeyE') || !this.enabled) return;
+    if (!this.focus) return this.onEmpty();
     if (this.focus.door) {
       const d = this.focus.door;
       if (d.locked) this.onLocked(d);

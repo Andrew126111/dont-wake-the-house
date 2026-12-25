@@ -39,7 +39,10 @@ export class Input {
       this.dx += e.movementX;
       this.dy += e.movementY;
     });
-    canvas.addEventListener('mousedown', () => (this.dragging = !this.locked));
+    canvas.addEventListener('mousedown', (e) => {
+      this.dragging = !this.locked;
+      if (this.locked && this.active) this.pressed.add(`Mouse${e.button}`);
+    });
     addEventListener('mouseup', () => (this.dragging = false));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointerlockchange', () => {

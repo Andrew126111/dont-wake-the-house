@@ -115,6 +115,12 @@ export class Hands {
   private lastYaw = 0;
   private lastPitch = 0;
   private click = 0;
+  private reach = 0;
+  /** Hand stays out while holding a door. */
+  gripping = false;
+  private grip = 0;
+  private carried: THREE.Object3D | null = null;
+  private carry = 0;
   private time = 0;
 
   constructor() {
@@ -133,10 +139,30 @@ export class Hands {
     this.click = 1;
   }
 
+  /** Stretch out to touch something. */
+  touch() {
+    this.reach = 1;
+  }
+  /** Rest an object on the left palm, or null to empty it. */
+  hold(o: THREE.Object3D | null) {
+    if (o) {
+      // The arm turns over to show the palm, so "up" here is down.
+      o.position.set(0.004, -0.058, -0.06);
+      o.rotation.set(-0.3, 0.4, Math.PI);
+      this.left.add(o);
+      o.traverse((c) => { c.frustumCulled = false; });
+    }
+    this.carried = o;
+  }
+
   update(dt: number, p: Player, lightLevel: number) {
     this.time += dt;
     this.torch.lens.color.setRGB(0.05 + lightLevel * 6, 0.05 + lightLevel * 5, 0.05 + lightLevel * 3.2);
     this.click = damp(this.click, 0, 11, dt);
+    this.reach = damp(this.reach, 0, 4.5, dt);
+    this.grip = damp(this.grip, this.gripping ? 1 : 0, 10, dt);
+    this.carry = damp(this.carry, this.carried ? 1 : 0, 9, dt);
+    const out = Math.max(this.grip, Math.sin(Math.min(1, this.reach) * Math.PI * 0.9));
 
     const lit = lightLevel > 0.02 ? 1 : 0;
     const crouch = p.stance === 'crouch', tiptoe = p.stance === 'tiptoe';
@@ -164,8 +190,8 @@ export class Hands {
     this.lastPitch = p.pitch;
 
     const q = this.pose;
-    this.left.position.set(q.lx + swayX, q.ly - swayY, q.lz);
-    this.left.rotation.set(q.lrx, -0.28, q.lrz);
+    this.left.position.set(q.lx + swayX + out * 0.12, q.ly - swayY + out * 0.1 + this.carry * 0.015, q.lz - out * 0.17);
+    this.left.rotation.set(q.lrx - out * 0.35 - this.carry * 0.3, -0.28 + out * 0.1, q.lrz + this.carry * (Math.PI - 0.15));
     this.right.position.set(q.rx + swayX, q.ry - swayY, q.rz);
     this.right.rotation.set(q.rrx, 0.1, -0.1);
   }

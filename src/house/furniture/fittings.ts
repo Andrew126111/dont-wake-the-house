@@ -107,7 +107,6 @@ export class Drapes {
     const house = kit.room.house;
     const pos = this.f.point(o.at, 1.05, -depth);
     const fix = kit.fixture('curtain', 'curtains', pos, (t) => { this.shut = 1 - t; this.shape(0); });
-    fix.open = true;
     fix.set(1);
     fix.onMove = (t) => house.windowOpen.set(o.id, t);
     const a = this.f.point(o.at - o.width / 2 - 0.3, 0, 0), b = this.f.point(o.at + o.width / 2 + 0.3, 0, -depth + 0.02);

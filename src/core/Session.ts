@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { AudioEngine } from '../audio/AudioEngine';
+import { Foley } from '../audio/Foley';
 import { CONFIG } from '../config';
 import { setMoonWindows } from '../fx/lightField';
 import { Dust, Snow } from '../fx/Particles';
@@ -6,12 +8,28 @@ import { House } from '../house/House';
 import { HOUSE, ROOMS, UP } from '../house/layout';
 import { buildOutside } from '../house/Outside';
 import { Interaction } from '../interaction/Interaction';
+import { Items } from '../items/Items';
+import { Throwables } from '../items/Throwables';
+import { Acoustics } from '../noise/Acoustics';
+import { NoiseSystem } from '../noise/NoiseSystem';
 import { Flashlight } from '../player/Flashlight';
 import { Hands } from '../player/Hands';
+import { Hiding } from '../player/Hiding';
 import { Player } from '../player/Player';
+import type { Captions } from '../ui/Captions';
 import type { Input } from './Input';
 
 const L = CONFIG.light;
+
+/** What a playthrough needs from the outside world. */
+export interface Services {
+  camera: THREE.PerspectiveCamera;
+  input: Input;
+  audio: AudioEngine;
+  captions: Captions;
+  /** Short note at the top of the screen. */
+  note: (text: string) => void;
+}
 
 /** One playthrough: the house and everybody in it. Thrown away and rebuilt on restart. */
 export class Session {
@@ -21,18 +39,40 @@ export class Session {
   readonly flashlight = new Flashlight();
   readonly hands = new Hands();
   readonly interaction: Interaction;
+  readonly acoustics: Acoustics;
+  readonly noise: NoiseSystem;
+  readonly foley: Foley;
+  readonly items: Items;
+  readonly throwables: Throwables;
+  readonly hiding: Hiding;
+  /** Seconds since the title appeared, and seconds of actual play. */
   time = 0;
+  played = 0;
+  /** Screen darkness for quick transitions, 0 clear to 1 black. */
+  black = 0;
   private dust = new Dust();
   private snow: Snow;
   private moon: THREE.DirectionalLight;
   private moonStale = 0;
   private lastVersion = -1;
   private windowTimer = 0;
+  private handPos = new THREE.Vector3();
 
-  constructor(readonly camera: THREE.PerspectiveCamera, private input: Input, seed: number) {
+  constructor(readonly services: Services, seed: number) {
+    const { camera, audio, captions } = services;
     this.house = new House(seed);
     this.player = new Player(camera, this.house);
-    this.interaction = new Interaction(this.house, this.player, () => {});
+    this.acoustics = new Acoustics(this.house);
+    this.noise = new NoiseSystem(this.acoustics);
+    audio.route = (a, b) => this.acoustics.travel(a, b);
+    this.squeakyDoors();
+    this.foley = new Foley(this.house, audio, this.noise, captions, this.player);
+    this.items = new Items(this.house);
+    this.throwables = new Throwables(this.house, this.scene);
+    this.hiding = new Hiding(this.house, this.player);
+    this.interaction = new Interaction(this.house, this.player, (d) => this.tryLock(d));
+    this.wire();
+
     this.scene.fog = new THREE.FogExp2(L.fogColor, L.fogDensity);
     this.scene.add(new THREE.HemisphereLight(L.ambientSky, L.ambientGround, L.ambientIntensity));
     this.scene.add(buildOutside(), this.house.group, this.dust.object);
@@ -45,8 +85,113 @@ export class Session {
     this.scene.add(this.snow.object, this.moon, this.moon.target);
     for (const d of this.house.doors) d.setBlockers(() => [{ x: this.player.pos.x, z: this.player.pos.z, r: CONFIG.player.radius, y: this.player.pos.y }]);
     this.player.place(2.02, UP, 1.75, 1.75, -0.02);
-    this.house.setClock(120);
+    this.house.setClock(this.minutes);
     this.house.update(0, 0);
+  }
+
+  /** Minutes since midnight. */
+  get minutes() {
+    return Math.min(CONFIG.clock.end, CONFIG.clock.start + this.played / CONFIG.clock.secondsPerMinute);
+  }
+
+  /** A few doors complain loudly; which ones changes every time. */
+  private squeakyDoors() {
+    const doors = this.house.doors.filter((d) => d.def.id !== 'kid-hall').sort(() => this.house.rnd() - 0.5);
+    doors.forEach((d, i) => { d.squeak = i < 6 ? 0.65 + this.house.rnd() * 0.35 : 0.05 + this.house.rnd() * 0.15; });
+    this.house.door('kid-hall').squeak = 0.75;
+    for (const d of this.house.doors) {
+      const pos = d.hingePoint();
+      this.house.interactables.push({
+        get pos() { return pos.copy(d.hingePoint()); },
+        radius: 0.12, reach: 1.3, priority: 0.03,
+        prompt: () => (d.squeak > 0.3 && this.items.bag.oil > 0 && !d.held ? 'Oil the squeaky hinge' : null),
+        use: () => {
+          this.items.spend('oil');
+          d.squeak = 0;
+          this.services.audio.play('oil', { pos: d.hingePoint(), gain: 0.6 });
+          this.services.note('The hinge is as quiet as a mouse now.');
+        },
+      });
+    }
+  }
+
+  private tryLock(d: House['doors'][number]) {
+    const { audio, note } = this.services;
+    if (!this.items.bag.key) {
+      this.foley.locked(d);
+      return note('Locked. The key must be somewhere in the house.');
+    }
+    d.locked = false;
+    audio.play('unlock', { pos: d.handle(), gain: 0.6 });
+    this.noise.emit(d.handle(), 2.4, 'lock');
+    note('The study is unlocked.');
+  }
+
+  /** Connect what the player does to sound, noise and hands. */
+  private wire() {
+    const { audio, note } = this.services, { player, hands, items, throwables, noise, house } = this;
+    player.onFootstep = (stance, speed) => this.foley.footstep(stance, speed);
+    items.onTake = (kind, text) => {
+      hands.touch();
+      audio.play(kind === 'key' ? 'shake-bells' : 'pickup', { gain: 0.5 });
+      audio.play('chimes', { gain: 0.35, delay: 0.08 });
+      noise.emit(player.pos, 0.8, 'pickup');
+      if (kind === 'socks') this.foley.socks = true;
+      note(text);
+    };
+    items.onJar = (pos) => {
+      audio.play('hit-glass', { pos, gain: 0.25, rate: 0.6 });
+      noise.emit(pos, player.stance === 'walk' ? 4 : 1.8, 'jar');
+    };
+    throwables.onPick = (t) => {
+      hands.touch();
+      hands.hold(t.object);
+      audio.play('pickup', { gain: 0.4 });
+      noise.emit(player.pos, 0.8, 'pickup');
+      if (!this.toldThrow) { this.toldThrow = true; note(`Click to throw it, or E to put it down. A noise over there can keep people away from here.`); }
+    };
+    throwables.onImpact = (t, speed) => this.foley.impact(t, speed);
+    this.hiding.onRustle = (pos, quiet) => {
+      audio.play('cupboard', { pos, gain: quiet ? 0.25 : 0.6, rate: quiet ? 0.7 : 1 });
+      noise.emit(pos, quiet ? 1.4 : 3.6, 'closet');
+    };
+    this.interaction.onEmpty = () => {
+      if (this.hiding.closet) this.hiding.leave();
+      else if (throwables.held) this.letGo(0.7, -0.3);
+    };
+    const flap = house.things.get('chute-flap')!;
+    house.updaters.push((_, dt) => { this.flapT += dt; flap.rotation.x = -Math.exp(-this.flapT * 1.6) * Math.abs(Math.sin(this.flapT * 4.2)) * 1.1; });
+    const chute = house.marks.get('chute')!, out = house.marks.get('chute-out')!;
+    house.interactables.push({
+      pos: chute, radius: 0.25,
+      prompt: () => (player.gliding ? null : 'Slide down the laundry chute'),
+      use: () => this.slideDown(chute, out),
+    });
+  }
+  private toldThrow = false;
+
+  private slideDown(chute: THREE.Vector3, out: THREE.Vector3) {
+    const { player, services: { audio } } = this;
+    audio.play('chute', { gain: 0.6 });
+    this.flapT = 0;
+    const y = UP - 0.35;
+    player.glideTo([new THREE.Vector3(chute.x - 0.35, UP, chute.z), new THREE.Vector3(chute.x + 0.05, y, chute.z), new THREE.Vector3(chute.x - 0.3, 0.9, chute.z), new THREE.Vector3(chute.x - 0.5, 0.45, chute.z), out], 2.5, -Math.PI / 2, () => {});
+    setTimeout(() => this.noise.emit(new THREE.Vector3(13.4, 0.5, 5), 5, 'thud'), 1500);
+  }
+  private flapT = 9;
+
+  /** Throw or drop what is in the left hand. */
+  private letGo(speed: number, up: number) {
+    const t = this.throwables.held, cam = this.services.camera;
+    if (!t) return;
+    const dir = cam.getWorldDirection(new THREE.Vector3());
+    const from = cam.position.clone().addScaledVector(dir, 0.35).add(new THREE.Vector3(0, -0.08, 0));
+    // Never start inside a wall.
+    if (!this.house.world.isFree(from.x, from.z, t.kind.r, from.y - t.kind.r, from.y + t.kind.r)) from.copy(cam.position);
+    this.hands.hold(null);
+    this.scene.add(t.object);
+    this.throwables.release(from, dir.multiplyScalar(speed).add(new THREE.Vector3(0, up, 0)));
+    if (speed > 2) this.services.audio.play('whoosh', { gain: 0.5 });
   }
 
   /** One light for the whole house. Its large shadow map is redrawn only when a door or curtain moves. */
@@ -72,34 +217,54 @@ export class Session {
 
   /** Slow drifting view of the bedroom behind the title. */
   titleCamera(time: number) {
+    const { camera } = this.services;
     this.hands.object.visible = false;
-    this.camera.position.set(4.05 + Math.sin(time * 0.17) * 0.06, 4.42 + Math.sin(time * 0.23) * 0.03, 3.3);
-    this.camera.lookAt(1.55, 3.82, 1.05);
-    this.camera.updateMatrixWorld();
+    camera.position.set(4.05 + Math.sin(time * 0.17) * 0.06, 4.42 + Math.sin(time * 0.23) * 0.03, 3.3);
+    camera.lookAt(1.55, 3.82, 1.05);
+    camera.updateMatrixWorld();
   }
 
   /** Advance the playthrough. */
   play(dt: number) {
-    const { input, player } = this;
+    const { player, services: { input, audio, note } } = this;
+    this.played += dt;
     this.hands.object.visible = true;
-    if (input.justPressed('KeyF') && this.flashlight.toggle()) this.hands.press();
+    if (input.justPressed('KeyF') && this.flashlight.toggle()) { this.hands.press(); audio.play('torch', { gain: 0.35 }); this.noise.emit(player.pos, 0.6, 'torch'); }
+    if (this.flashlight.battery <= 0 && this.items.spend('battery')) {
+      this.flashlight.battery = CONFIG.items.batteryCharge;
+      audio.play('battery', { gain: 0.5 });
+      note('You click in a fresh battery.');
+    }
+    this.interaction.enabled = !player.gliding;
     this.interaction.update(input);
+    this.hands.gripping = !!this.interaction.held;
+    if (this.throwables.held && !player.gliding && (input.justPressed('Mouse0') || input.justPressed('KeyG'))) this.letGo(CONFIG.items.throwSpeed, 1.5);
     player.update(dt, input);
+    this.hiding.update(dt);
     this.hands.update(dt, player, this.flashlight.level);
     this.hands.object.updateWorldMatrix(true, true);
-    this.flashlight.update(dt, this.camera, this.hands.torchTip);
+    this.throwables.held?.relight(this.handPos.copy(player.pos).setY(player.pos.y + 0.5));
+    this.throwables.update(dt);
+    this.flashlight.update(dt, this.services.camera, this.hands.torchTip);
+    this.house.setClock(this.minutes);
+    this.foley.clock(this.minutes);
   }
 
   /** Keep the world alive; also runs behind the title. */
   ambient(dt: number, pixelHeight: number) {
+    const { camera, audio, captions } = this.services;
     this.time += dt;
     this.house.update(this.time, dt);
+    this.noise.update(dt);
+    this.foley.update(dt);
+    audio.update(dt, camera);
+    captions.update(dt, camera);
     this.dust.update(this.time, pixelHeight);
     this.snow.update(this.time, pixelHeight);
     this.windowTimer -= dt;
     if (this.windowTimer <= 0) {
       this.windowTimer = 0.2;
-      setMoonWindows(ROOMS, this.camera.position, this.house.windowOpen);
+      setMoonWindows(ROOMS, camera.position, this.house.windowOpen);
     }
     this.updateMoonShadow(dt);
   }
@@ -107,16 +272,18 @@ export class Session {
   private updateMoonShadow(dt: number) {
     this.moonStale -= dt;
     const v = this.house.world.version + this.house.fixtures.reduce((s, f) => s + (f.kind === 'curtain' ? f.t : 0), 0);
-    const redraw = v !== this.lastVersion && this.moonStale <= 0;
-    if (redraw) {
+    if (v !== this.lastVersion && this.moonStale <= 0) {
       this.lastVersion = v;
       this.moonStale = 0.12;
       this.moon.shadow.needsUpdate = true;
       this.house.showAll(); // hidden rooms still shape the moonlight
-    } else this.house.updateVisibility(this.camera.position);
+    } else this.house.updateVisibility(this.services.camera.position);
   }
 
   dispose() {
+    this.foley.dispose();
+    this.services.audio.stopAll();
+    this.services.captions.clear();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
@@ -124,6 +291,6 @@ export class Session {
       mats.forEach((x) => x.dispose());
       if (o instanceof THREE.Light) o.dispose();
     });
-    this.camera.clear();
+    this.services.camera.clear();
   }
 }

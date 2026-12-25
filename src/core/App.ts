@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { AudioEngine } from '../audio/AudioEngine';
 import { CONFIG } from '../config';
+import { Captions } from '../ui/Captions';
 import { Hud } from '../ui/Hud';
 import { Input } from './Input';
 import { Pipeline } from './Pipeline';
@@ -10,6 +12,8 @@ export class App {
   readonly camera = new THREE.PerspectiveCamera(CONFIG.render.fov, 1, CONFIG.render.near, CONFIG.render.far);
   readonly pipeline: Pipeline;
   readonly input: Input;
+  readonly audio = new AudioEngine();
+  readonly captions: Captions;
   session: Session;
   playing = false;
   private hud: Hud;
@@ -21,12 +25,20 @@ export class App {
     this.input = new Input(canvas);
     this.hud = new Hud(ui, () => this.play());
     this.input.onLockChange = (locked) => { if (!locked && this.playing) this.pause(); };
-    this.session = new Session(this.camera, this.input, (Math.random() * 1e9) | 0);
+    this.captions = new Captions(ui);
+    this.session = this.newSession();
     this.resize();
     addEventListener('resize', () => this.resize());
   }
 
+  private newSession() {
+    const { camera, input, audio, captions } = this;
+    return new Session({ camera, input, audio, captions, note: (t) => this.hud.note(t) }, (Math.random() * 1e9) | 0);
+  }
+
   private async play() {
+    this.audio.unlock();
+    this.audio.hush(false);
     this.started = true;
     this.playing = true;
     this.input.active = true;
@@ -38,6 +50,7 @@ export class App {
   private pause() {
     this.playing = false;
     this.input.active = false;
+    this.audio.hush(true);
     this.hud.showCard('paused');
   }
 

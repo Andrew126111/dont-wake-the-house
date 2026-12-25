@@ -9,6 +9,8 @@ export interface Interactable {
   radius: number;
   /** How close the player must be. */
   reach?: number;
+  /** Wins ties against things behind it, in radians of aim. */
+  priority?: number;
   /** Text after the key hint, or null when it cannot be used right now. */
   prompt(): string | null;
   use?(): void;

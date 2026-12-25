@@ -153,6 +153,7 @@ export function grandfatherClock(k: Kit) {
     return g;
   };
   k.room.house.clockHands.push({ hour: hand(0.09, 0.011), minute: hand(0.13, 0.007) });
+  k.room.house.marks.set('clock', k.toWorld(0, 1.5, 0.1));
   const pendulum = k.prop(0, 1.24, 0.137, (p) => p.box(0.012, 0.56, 0.004, 0, -0.56, 0, C.brass, { surface: 'metal', bevel: 0 }).part(new THREE.CylinderGeometry(0.065, 0.065, 0.012, 22), [0, -0.58, 0], C.brass, { surface: 'metal', rot: [HALF, 0, 0] }));
   pendulum.rotation.order = 'YXZ';
   k.room.house.updaters.push((t) => { pendulum.rotation.z = Math.sin(t * Math.PI) * 0.09; });

@@ -36,3 +36,30 @@ body { font-family: Georgia, 'Iowan Old Style', 'Times New Roman', serif; color:
 .prompt { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); white-space: nowrap; font-size: 1.05rem; text-shadow: 0 1px 6px #000, 0 0 2px #000; opacity: 0; transition: opacity 0.15s; }
 .prompt.visible { opacity: 1; }
 kbd { font: inherit; font-size: 0.85em; padding: 0.05em 0.45em; margin-right: 0.3em; border: 1px solid rgb(241 231 210 / 0.65); border-radius: 4px; background: rgb(5 7 15 / 0.45); }
+
+.play { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s; }
+.play.visible { opacity: 1; }
+.note { position: absolute; top: 9vh; left: 50%; width: min(34rem, 86vw); transform: translateX(-50%); text-align: center; text-wrap: balance; font-size: 1.12rem; line-height: 1.4; text-shadow: 0 1px 8px #000, 0 0 2px #000; opacity: 0; transition: opacity 0.35s; }
+.note.visible { opacity: 1; }
+.meter { position: absolute; left: 26px; bottom: 24px; display: flex; align-items: flex-end; gap: 8px; }
+.meter svg { width: 24px; height: 24px; fill: none; stroke: rgb(241 231 210 / 0.75); stroke-width: 1.7; stroke-linecap: round; filter: drop-shadow(0 0 3px #000); }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 24px; }
+.bars i { width: 4px; border-radius: 1px; background: rgb(241 231 210 / 0.2); transition: background 0.12s; }
+.bars .on { background: #f1e7d2; } .bars .mid { background: #ffc37a; } .bars .loud { background: #ff6b4a; } .bars .peak { background: rgb(241 231 210 / 0.55); }
+.meter.covered svg { stroke: #9fc4ff; }
+.meter.covered .bars i { background: rgb(159 196 255 / 0.3); } .meter.covered .bars .on, .meter.covered .bars .mid, .meter.covered .bars .loud { background: #9fc4ff; }
+.cover, .hidden-tag { position: absolute; left: 28px; bottom: 58px; font-style: italic; color: #b9d3ff; text-shadow: 0 1px 6px #000; opacity: 0; transition: opacity 0.3s; }
+.hidden-tag { bottom: 84px; color: #f1e7d2; }
+.cover.visible, .hidden-tag.visible { opacity: 1; }
+.pockets { position: absolute; right: 28px; bottom: 58px; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; font-size: 0.95rem; text-shadow: 0 1px 6px #000, 0 0 2px #000; opacity: 0; transition: opacity 0.3s; }
+.pockets.visible { opacity: 0.9; }
+.captions { position: absolute; left: 50%; bottom: 9vh; width: min(40rem, 70vw); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
+.captions p { padding: 0.15rem 0.7rem; border-radius: 4px; background: rgb(5 7 15 / 0.62); font-size: 1.05rem; text-align: center; animation: rise 0.2s ease-out; transition: opacity 0.3s; }
+.captions .sound { font-style: italic; color: #d5cfc4; }
+.captions .leaving { opacity: 0; }
+.captions b { color: #ffc37a; font-weight: normal; }
+.captions b::after { content: ':'; }
+.captions i { display: inline-block; margin-right: 0.5rem; font-style: normal; font-size: 0.7em; color: #ffc37a; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .captions p { animation: none; } }
+.failed { position: absolute; inset: 0; margin: auto; width: min(32rem, 85vw); height: fit-content; font-size: 1.2rem; line-height: 1.5; text-align: center; }

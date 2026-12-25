@@ -140,6 +140,14 @@ export class Pipeline {
     this.quad.render(this.renderer);
   }
 
+  /** Per-frame look: danger darkens the edges and roughens the grain. */
+  setLook(l: { vignette?: number; grain?: number; brightness?: number }) {
+    const u = this.finalMat.uniforms;
+    if (l.vignette !== undefined) u.uVignette.value = l.vignette;
+    if (l.grain !== undefined) u.uGrain.value = l.grain;
+    if (l.brightness !== undefined) u.uBrightness.value = l.brightness;
+  }
+
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, time: number) {
     const r = this.renderer;
     r.info.reset();
