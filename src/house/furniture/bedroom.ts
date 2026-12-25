@@ -7,7 +7,7 @@ const WOOD = 0x8a5a36, WOOD_DARK = 0x5d3a24, CREAM = 0xe9e0cb, BRASS = 0xc9a04e;
 const RED = 0xb5403d, BLUE = 0x46699c, GREEN = 0x4d7a58, MUSTARD = 0xd6a445;
 
 /** Single bed, head at local -z. High enough for a small kid to crawl under. */
-export function bed(k: Kit, colors = [RED, CREAM, BLUE, MUSTARD, GREEN, 0xc97b5b], foldedBack = true) {
+export function bed(k: Kit, colors = [RED, CREAM, BLUE, MUSTARD, GREEN, 0xc97b5b], foldedBack = true, sleeper?: string) {
   const w = 1.05, l = 2.0, under = 0.47;
   for (const x of [-w / 2 + 0.035, w / 2 - 0.035]) {
     k.box(0.07, 1.12, 0.07, x, 0, -l / 2 + 0.035, WOOD).ball(0.05, x, 1.16, -l / 2 + 0.035, WOOD, { surface: 'satin' });
@@ -40,17 +40,19 @@ export function bed(k: Kit, colors = [RED, CREAM, BLUE, MUSTARD, GREEN, 0xc97b5b
 
   // Patchwork quilt: puffy squares that follow the mattress and hang over the sides.
   const rnd = makeRng(7);
-  const cols = 8, rows = 9, s = 0.166;
+  const cols = 8, rows = 9, s = 0.166, top: ((q: Kit) => void)[] = [];
   for (let i = 0; i < cols; i++)
     for (let j = 0; j < rows; j++) {
       if (foldedBack && i <= 2 && j <= 1) continue; // thrown back on the side you climbed out of
       const across = (i - (cols - 1) / 2) * s, z = -0.42 + j * s;
       const over = Math.abs(across) - (w / 2 - 0.045);
       const c = colors[(i * 2 + j * 3 + Math.floor(rnd() * 2)) % colors.length];
-      const lump = 0.012 * Math.sin(i * 1.3 + j * 0.8) + 0.03 * Math.exp(-((across - 0.1) ** 2) * 14) * Math.sin((j / rows) * 3.1);
-      if (over <= 0.02) k.box(s, 0.05, s, across, 0.7 + lump, z, c, { bevel: 0.022, rot: [(rnd() - 0.5) * 0.06, 0, (rnd() - 0.5) * 0.06] });
+      const lump = (sleeper ? 0.15 * Math.exp(-((across / 0.2) ** 2)) * (1 - 0.5 * (j / rows)) : 0) + 0.012 * Math.sin(i * 1.3 + j * 0.8) + 0.03 * Math.exp(-((across - 0.1) ** 2) * 14) * Math.sin((j / rows) * 3.1);
+      if (over <= 0.02) { const rot: [number, number, number] = [(rnd() - 0.5) * 0.06, 0, (rnd() - 0.5) * 0.06 - (sleeper ? Math.sign(across) * 0.35 : 0)]; top.push((q) => q.box(s, 0.05, s, across, lump, z, c, { bevel: 0.022, rot })); }
       else k.box(0.05, s + 0.02, s, Math.sign(across) * (w / 2 + 0.018), 0.575 + (rnd() - 0.5) * 0.015, z, c, { bevel: 0.022, rot: [0, 0, Math.sign(across) * 0.07] });
     }
+  if (sleeper) k.room.house.things.set(`quilt-${sleeper}`, k.prop(0, 0.7, 0, (q) => top.forEach((f) => f(q))));
+  else top.forEach((f) => f(k.sub(0, 0.7, 0)));
   if (foldedBack) for (let i = 0; i < 3; i++) k.box(0.17, 0.045, 0.2, -0.38 + i * 0.165, 0.745, -0.05 + i * 0.012, 0xddd4be, { bevel: 0.02, rot: [0.22, 0.1, 0.03] });
   k.room.house.hides.push({ ...hideBox(k, w - 0.08, l - 0.2), name: 'under the bed', low: true });
 }

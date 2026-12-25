@@ -180,8 +180,8 @@ export class House {
     }
   }
 
-  /** Only draw rooms you could see into: this one, and those reachable through open doors. */
-  updateVisibility(eye: THREE.Vector3) {
+  /** Rooms you could see into: this one, and those reachable through open doors. */
+  visibleRooms(eye: THREE.Vector3) {
     const seen = new Set<RoomId>([this.roomAt(eye.x, eye.y - 0.6, eye.z)]);
     const queue = [...seen];
     while (queue.length) {
@@ -190,9 +190,12 @@ export class House {
       for (const d of DOORS) if (d.rooms.includes(id) && (d.kind === 'arch' || !this.door(d.id).isShut)) next.push(d.rooms[0] === id ? d.rooms[1] : d.rooms[0]);
       for (const n of next) if (!seen.has(n)) { seen.add(n); queue.push(n); }
     }
+    return seen;
+  }
+
+  showOnly(seen: Set<RoomId>) {
     for (const [id, r] of this.rooms) r.group.visible = seen.has(id);
     for (const d of this.doors) d.group.visible = d.def.rooms.some((id) => seen.has(id));
-    return seen;
   }
 
   showAll() {

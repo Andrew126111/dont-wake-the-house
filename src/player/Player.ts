@@ -22,6 +22,8 @@ export class Player {
   /** 0 when still, 1 at full walking speed. */
   moveAmount = 0;
   headBob = true;
+  /** Rooted to the spot, for the moment somebody catches you. */
+  held = false;
   /** Set while tucked into a wardrobe: no walking, and only a narrow view. */
   perch: { yaw: number; range: number; eye: number } | null = null;
   private glide: { path: THREE.Vector3[]; t: number; time: number; yaw: number | null; done: () => void } | null = null;
@@ -72,7 +74,7 @@ export class Player {
   }
 
   private look(dt: number, input: Input) {
-    const [dx, dy] = input.takeLook();
+    const [mx, my] = input.takeLook(), dx = this.held ? 0 : mx, dy = this.held ? 0 : my;
     this.targetYaw -= dx;
     this.targetPitch = clamp(this.targetPitch - dy, -P.maxPitch, P.maxPitch);
     if (this.perch) {
@@ -99,7 +101,7 @@ export class Player {
 
   private move(dt: number, input: Input) {
     if (this.glide) return this.slide(dt);
-    if (this.perch) {
+    if (this.perch || this.held) {
       this.vel.set(0, 0);
       this.moveAmount = damp(this.moveAmount, 0, 8, dt);
       this.stance = input.crouch ? 'crouch' : input.held('ShiftLeft', 'ShiftRight') ? 'tiptoe' : 'walk';

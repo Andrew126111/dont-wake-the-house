@@ -63,3 +63,4 @@ kbd { font: inherit; font-size: 0.85em; padding: 0.05em 0.45em; margin-right: 0.
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .captions p { animation: none; } }
 .failed { position: absolute; inset: 0; margin: auto; width: min(32rem, 85vw); height: fit-content; font-size: 1.2rem; line-height: 1.5; text-align: center; }
+.black { position: absolute; inset: 0; background: #020308; opacity: 0; }

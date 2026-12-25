@@ -5,6 +5,7 @@ import type { Door } from '../house/Door';
 import type { Fixture } from '../house/Fixture';
 import type { House } from '../house/House';
 import type { Throwable } from '../items/Throwables';
+import type { Acoustics } from '../noise/Acoustics';
 import type { NoiseSystem } from '../noise/NoiseSystem';
 import type { Player, Stance } from '../player/Player';
 import type { Captions } from '../ui/Captions';
@@ -33,7 +34,7 @@ export class Foley {
   /** Set when the end is near or the music wants silence. */
   time = 0;
 
-  constructor(private house: House, private audio: AudioEngine, private noise: NoiseSystem, private captions: Captions, private player: Player) {
+  constructor(private house: House, private audio: AudioEngine, private noise: NoiseSystem, private captions: Captions, private player: Player, private acoustics: Acoustics) {
     this.furnaceIn = 28 + house.rnd() * 25;
     for (const d of house.doors) {
       const s = { voice: null as Voice | null, speed: 0, quiet: 0, emit: 0, mine: -9 };
@@ -105,6 +106,11 @@ export class Foley {
       this.captions.say(y > 0.1 && y < 2.95 ? 'The stair creaks' : 'The floorboard creaks', null, { gap: 1 });
     }
     noise.emit(player.pos.clone().setY(y + 0.1), radius, 'step');
+  }
+
+  /** How far away something sounds from where the kid is standing. */
+  routeToPlayer(from: THREE.Vector3) {
+    return this.acoustics.travel(from, this.player.camera.position);
   }
 
   /** Somebody else walking. Heard by the player only. */

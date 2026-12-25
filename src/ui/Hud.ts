@@ -24,6 +24,7 @@ const div = (cls: string, parent: HTMLElement) => {
 export class Hud {
   private card = document.createElement('button');
   private play: HTMLElement;
+  private black: HTMLElement;
   private battery: HTMLElement;
   private fill = document.createElement('i');
   private prompt: HTMLElement;
@@ -41,6 +42,7 @@ export class Hud {
 
   constructor(root: HTMLElement, onPlay: () => void) {
     this.play = div('play', root);
+    this.black = div('black', root);
     this.dot = div('dot', this.play);
     this.prompt = div('prompt', this.play);
     this.noteBox = div('note', this.play);
@@ -70,13 +72,13 @@ export class Hud {
     this.showCard('title');
   }
 
-  showCard(kind: 'title' | 'paused') {
+  showCard(kind: 'title' | 'paused' | 'caught', who = '') {
     const keys = CONTROLS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     this.card.innerHTML = `
-      <span class="time">${kind === 'title' ? '2:00 am, Christmas morning' : 'Holding your breath'}</span>
-      <span class="title">${kind === 'title' ? 'Don’t Wake the House' : 'Paused'}</span>
+      <span class="time">${{ title: '2:00 am, Christmas morning', paused: 'Holding your breath', caught: `${who} found you` }[kind]}</span>
+      <span class="title">${{ title: 'Don’t Wake the House', paused: 'Paused', caught: 'Back to bed' }[kind]}</span>
       <dl>${keys}</dl>
-      <span class="go">${kind === 'title' ? 'Click to get out of bed' : 'Click to keep going'}</span>`;
+      <span class="go">${{ title: 'Click to get out of bed', paused: 'Click to keep going', caught: 'Click to try again' }[kind]}</span>`;
     this.card.classList.remove('hidden');
     this.play.classList.remove('visible');
   }
@@ -113,6 +115,8 @@ export class Hud {
       this.text(this.noteBox, next);
       this.noteLeft = next ? 2.6 + next.length * 0.045 : 0;
     }
+
+    this.black.style.opacity = String(s.black);
 
     // The tallest recent bar lingers so quick sounds can be read.
     this.peak = Math.max(noise.level, this.peak - dt * 0.35);

@@ -58,8 +58,8 @@ export class Flashlight {
     this.light.intensity = F.intensity * this.level;
     this.light.shadow.needsUpdate = this.level > 0;
 
-    lightField.uFlashPos.value.copy(this.light.position);
-    lightField.uFlashDir.value.copy(this.dir);
-    lightField.uFlashPower.value = this.level;
+    lightField.uFlashPos.value[0].copy(this.light.position);
+    lightField.uFlashDir.value[0].copy(this.dir);
+    lightField.uFlashPower.value[0].x = this.level;
   }
 }

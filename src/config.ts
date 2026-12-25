@@ -50,6 +50,9 @@ export const CONFIG = {
     bloomThreshold: 0.95,
     vignette: 0.36,
     grain: 0.045,
+    /** Added at full danger. */
+    dangerVignette: 0.3,
+    dangerGrain: 0.06,
     volumeSteps: 14,
     moonShaft: 0.2,
     flashShaft: 0.06,
@@ -76,6 +79,31 @@ export const CONFIG = {
     /** While the clock chimes or the furnace rumbles, your noises shrink by this much. */
     mask: { chime: 0.7, furnace: 0.62 },
     furnace: { every: [65, 105] as const, lasts: 10 },
+  },
+  ai: {
+    sight: {
+      /** How far away you can be spotted, in pitch dark and in full light. */
+      range: [2.3, 9.5] as const,
+      /** Full attention inside the first angle, corner of the eye out to the second (radians from straight ahead). */
+      fov: [0.95, 1.4] as const,
+      stance: { walk: 1, tiptoe: 0.85, crouch: 0.55 },
+      /** Seconds to be recognised when standing right there in good light. */
+      quickest: 0.75,
+      /** Once they have said something, certainty grows this much slower, so there is time to slip away. */
+      grace: 0.6,
+      /** How fast doubt fades once you are out of sight. */
+      forget: 0.24,
+      /** Seen this well, they say something and come closer. */
+      noticed: 0.32,
+    },
+    dad: { gain: 1.05, stirAt: 0.42, wakeAt: 1, calm: 0.045, walk: 1.12, looks: 3, tired: 0.93 },
+    mom: { gain: 1.5, stirAt: 0.4, wakeAt: 1, calm: 0.05, walk: 1.2, looks: 2, tired: 0.93, water: [95, 170] as const },
+    /** Seconds of warning between stirring and getting up, whatever happens. */
+    stirLasts: 2.4,
+    getUp: 3.6,
+    lieDown: 3.6,
+    /** Louder than this and they stop to think even when already up. */
+    notice: 0.12,
   },
   /** 2:00 to 6:00 am. */
   clock: { start: 120, end: 360, secondsPerMinute: 3.75 },

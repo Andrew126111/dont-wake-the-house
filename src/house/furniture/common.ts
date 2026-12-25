@@ -251,7 +251,8 @@ export function linens(k: Kit, x: number, y: number, z: number, w: number, d: nu
   colors.forEach((c, i) => k.box(w - (i % 2) * 0.02, 0.05, d, x, y + i * 0.051, z, c, { bevel: 0.02 }));
 }
 
-export function doubleBed(k: Kit, w: number, quilt: number[]) {
+/** `sleepers` name the two halves of the quilt, which sink when nobody is under them. */
+export function doubleBed(k: Kit, w: number, quilt: number[], sleepers: [string, string]) {
   const l = 2.1, under = 0.47;
   k.box(w + 0.1, 1.25, 0.07, 0, 0, -l / 2, C.dark, { surface: 'satin', bevel: 0.03 }).box(w - 0.1, 0.5, 0.03, 0, 0.66, -l / 2 + 0.045, C.wood, { surface: 'satin', bevel: 0.012 });
   k.box(w + 0.06, 0.55, 0.06, 0, 0.12, l / 2, C.dark, { surface: 'satin', bevel: 0.025 });
@@ -264,13 +265,15 @@ export function doubleBed(k: Kit, w: number, quilt: number[]) {
   for (const s of [-1, 1]) k.box(w * 0.42, 0.13, 0.42, s * w * 0.24, under + 0.2, -l / 2 + 0.32, C.white, { bevel: 0.05, rot: [0.12, 0, 0] });
   // Quilt, with a lump for each sleeper.
   const cols = 10, rows = 9, sx = (w + 0.05) / cols, sz = 0.172;
+  const halves = sleepers.map(() => [] as ((q: Kit) => void)[]);
   for (let i = 0; i < cols; i++)
     for (let j = 0; j < rows; j++) {
       const x = -w / 2 - 0.025 + (i + 0.5) * sx, z = -0.48 + j * sz;
-      const lump = 0.1 * Math.exp(-(((Math.abs(x) - w * 0.25) / 0.2) ** 2)) * (1 - 0.55 * (j / rows));
-      k.box(sx, 0.07, sz, x, under + 0.2 + lump, z, quilt[(i + j) % quilt.length], { bevel: 0.024, rot: [0, 0, -Math.sign(x) * (Math.abs(x) - w * 0.25) * 0.5] });
+      const lump = 0.19 * Math.exp(-(((Math.abs(x) - w * 0.25) / 0.25) ** 2)) * (1 - 0.32 * (j / rows));
+      halves[+(i >= cols / 2)].push((q) => q.box(sx, 0.07, sz, x, lump, z, quilt[(i + j) % quilt.length], { bevel: 0.024, rot: [0, 0, -Math.sign(x) * (Math.abs(x) - w * 0.25) * 0.9] }));
       if (i === 0 || i === cols - 1) k.box(0.05, 0.3, sz, x + Math.sign(x) * (sx / 2), under - 0.06, z, quilt[(i + j + 1) % quilt.length], { bevel: 0.022, rot: [0, 0, Math.sign(x) * 0.08] });
     }
+  sleepers.forEach((id, i) => k.room.house.things.set(`quilt-${id}`, k.prop(0, under + 0.2, 0, (q) => halves[i].forEach((f) => f(q)))));
   k.room.house.hides.push({ ...hideBox(k, w - 0.1, l - 0.2), name: 'under the bed', low: true });
 }
 

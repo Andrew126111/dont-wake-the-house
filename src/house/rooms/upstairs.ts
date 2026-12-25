@@ -131,7 +131,7 @@ function bathroom(kit: Kit) {
 
 function siblingRoom(kit: Kit) {
   const house = kit.room.house;
-  B.bed(kit.at(13.2, 1.14), [0xb58fa8, C.cream, 0x7d6a8c, 0xe0c2cf, 0x8fa3b8, C.cream], false);
+  B.bed(kit.at(13.2, 1.14), [0xb58fa8, C.cream, 0x7d6a8c, 0xe0c2cf, 0x8fa3b8, C.cream], false, 'ellie');
   house.marks.set('sibling-bed', kit.at(0, 0).toWorld(13.2, 0.78, 1.14));
   B.nightstand(kit.at(12.35, 0.3), [undefined, 'sibling-nightstand']);
   F.tableLamp(kit.at(12.28, 0.25), 0, 0.585, 0, 0xb58fa8);
@@ -245,7 +245,7 @@ function hall(kit: Kit) {
 
 function parentsRoom(kit: Kit) {
   const house = kit.room.house;
-  F.doubleBed(kit.at(12.82, 7.9, -HALF), 1.7, [0x7c8f9c, C.cream, 0x9fb0ba, 0xcfc8ba]);
+  F.doubleBed(kit.at(12.82, 7.9, -HALF), 1.7, [0x7c8f9c, C.cream, 0x9fb0ba, 0xcfc8ba], ['dad', 'mom']);
   house.marks.set('dad-bed', kit.at(0, 0).toWorld(12.75, 0.78, 7.46));
   house.marks.set('mom-bed', kit.at(0, 0).toWorld(12.75, 0.78, 8.34));
   B.nightstand(kit.at(13.68, 6.72, -HALF), ['dad-nightstand']);

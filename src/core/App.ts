@@ -18,6 +18,8 @@ export class App {
   playing = false;
   private hud: Hud;
   private started = false;
+  /** Rebuild the house once this frame is finished. */
+  private fresh = false;
   private last = 0;
 
   constructor(private canvas: HTMLCanvasElement, ui: HTMLElement) {
@@ -33,7 +35,7 @@ export class App {
 
   private newSession() {
     const { camera, input, audio, captions } = this;
-    return new Session({ camera, input, audio, captions, note: (t) => this.hud.note(t) }, (Math.random() * 1e9) | 0);
+    return new Session({ camera, input, audio, captions, note: (t) => this.hud.note(t), onEnd: (_, who) => this.over(who) }, (Math.random() * 1e9) | 0);
   }
 
   private async play() {
@@ -45,6 +47,15 @@ export class App {
     this.input.takeLook();
     this.hud.hideCard();
     await this.input.lock(); // if refused, dragging the mouse still looks around
+  }
+
+  private over(who?: string) {
+    this.playing = false;
+    this.input.active = false;
+    document.exitPointerLock?.();
+    this.audio.hush(true);
+    this.hud.showCard('caught', who);
+    this.fresh = true;
   }
 
   private pause() {
@@ -67,8 +78,16 @@ export class App {
     else if (!this.started) s.titleCamera(s.time);
     if (this.playing || !this.started) s.ambient(dt, this.canvas.height);
     this.hud.update(this.playing ? dt : 0, s);
+    const p = CONFIG.post, d = this.playing ? s.family.danger : 0;
+    this.pipeline.setLook({ vignette: p.vignette + d * p.dangerVignette, grain: p.grain + d * p.dangerGrain });
     this.input.endFrame();
     this.pipeline.render(s.scene, this.camera, s.time);
+    if (this.fresh) {
+      this.fresh = false;
+      this.started = false;
+      s.dispose();
+      this.session = this.newSession();
+    }
   }
 
   start() {

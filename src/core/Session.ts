@@ -1,11 +1,14 @@
 import * as THREE from 'three';
+import { Household } from '../ai/Household';
+import type { Parent } from '../ai/Parent';
+import { Visible } from '../ai/Sight';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { Foley } from '../audio/Foley';
 import { CONFIG } from '../config';
 import { setMoonWindows } from '../fx/lightField';
 import { Dust, Snow } from '../fx/Particles';
 import { House } from '../house/House';
-import { HOUSE, ROOMS, UP } from '../house/layout';
+import { HOUSE, ROOMS, UP, type RoomId } from '../house/layout';
 import { buildOutside } from '../house/Outside';
 import { Interaction } from '../interaction/Interaction';
 import { Items } from '../items/Items';
@@ -18,6 +21,7 @@ import { Hiding } from '../player/Hiding';
 import { Player } from '../player/Player';
 import type { Captions } from '../ui/Captions';
 import type { Input } from './Input';
+import { smoothstep } from './math';
 
 const L = CONFIG.light;
 
@@ -29,7 +33,9 @@ export interface Services {
   captions: Captions;
   /** Short note at the top of the screen. */
   note: (text: string) => void;
+  onEnd: (how: Ending, who?: string) => void;
 }
+export type Ending = 'caught' | 'home' | 'secret';
 
 /** One playthrough: the house and everybody in it. Thrown away and rebuilt on restart. */
 export class Session {
@@ -45,6 +51,9 @@ export class Session {
   readonly items: Items;
   readonly throwables: Throwables;
   readonly hiding: Hiding;
+  readonly family: Household;
+  /** Set once the night is over one way or another. */
+  ending: { how: Ending; t: number; by?: Parent; told: boolean } | null = null;
   /** Seconds since the title appeared, and seconds of actual play. */
   time = 0;
   played = 0;
@@ -54,6 +63,8 @@ export class Session {
   private snow: Snow;
   private moon: THREE.DirectionalLight;
   private moonStale = 0;
+  /** Rooms the player could see into this frame. */
+  private seen = new Set<RoomId>();
   private lastVersion = -1;
   private windowTimer = 0;
   private handPos = new THREE.Vector3();
@@ -66,10 +77,13 @@ export class Session {
     this.noise = new NoiseSystem(this.acoustics);
     audio.route = (a, b) => this.acoustics.travel(a, b);
     this.squeakyDoors();
-    this.foley = new Foley(this.house, audio, this.noise, captions, this.player);
+    this.foley = new Foley(this.house, audio, this.noise, captions, this.player, this.acoustics);
     this.items = new Items(this.house);
     this.throwables = new Throwables(this.house, this.scene);
     this.hiding = new Hiding(this.house, this.player);
+    this.family = new Household(this.house, audio, captions, this.foley, this.noise, new Visible(this.house, this.player, this.flashlight, this.hiding));
+    this.family.onCaught = (by) => this.caught(by);
+    this.scene.add(this.family.object);
     this.interaction = new Interaction(this.house, this.player, (d) => this.tryLock(d));
     this.wire();
 
@@ -215,6 +229,32 @@ export class Session {
     return moon;
   }
 
+  /** The lights come on, somebody is standing there, and that is that. */
+  private caught(by: Parent) {
+    if (this.ending) return;
+    this.ending = { how: 'caught', t: 0, by, told: false };
+    const { audio, captions } = this.services, { x, y, z } = by.rig.pos;
+    by.fsm.go('catching');
+    this.interaction.drop();
+    this.flashlight.on = false;
+    const lamp = this.house.switches.find((s) => s.room === this.house.roomAt(x, y, z));
+    if (lamp) { lamp.light.on = true; audio.play('switch', { pos: lamp.pos, gain: 0.9 }); }
+    audio.play('gasp', { gain: 0.7 });
+    captions.say('You gasp', null);
+  }
+
+  private finish(dt: number) {
+    const e = this.ending!;
+    e.t += dt;
+    if (e.by) {
+      const h = e.by.rig.head, c = this.services.camera.position;
+      this.player.lookTowards(Math.atan2(-(h.x - c.x), -(h.z - c.z)), Math.atan2(h.y - 0.12 - c.y, Math.hypot(h.x - c.x, h.z - c.z)));
+      if (e.t > 0.9 && !e.told) { e.told = true; const l = e.by.setup.lines.caught; e.by.say('caught', l[Math.floor(Math.random() * l.length)]); }
+      this.black = smoothstep(3.2, 4.6, e.t);
+      if (e.t > 5) { this.services.onEnd('caught', e.by.setup.name); e.t = -1e9; }
+    }
+  }
+
   /** Slow drifting view of the bedroom behind the title. */
   titleCamera(time: number) {
     const { camera } = this.services;
@@ -227,15 +267,17 @@ export class Session {
   /** Advance the playthrough. */
   play(dt: number) {
     const { player, services: { input, audio, note } } = this;
-    this.played += dt;
+    if (this.ending) this.finish(dt);
+    else this.played += dt;
     this.hands.object.visible = true;
-    if (input.justPressed('KeyF') && this.flashlight.toggle()) { this.hands.press(); audio.play('torch', { gain: 0.35 }); this.noise.emit(player.pos, 0.6, 'torch'); }
+    if (!this.ending && input.justPressed('KeyF') && this.flashlight.toggle()) { this.hands.press(); audio.play('torch', { gain: 0.35 }); this.noise.emit(player.pos, 0.6, 'torch'); }
     if (this.flashlight.battery <= 0 && this.items.spend('battery')) {
       this.flashlight.battery = CONFIG.items.batteryCharge;
       audio.play('battery', { gain: 0.5 });
       note('You click in a fresh battery.');
     }
-    this.interaction.enabled = !player.gliding;
+    this.interaction.enabled = !player.gliding && !this.ending;
+    player.held = !!this.ending;
     this.interaction.update(input);
     this.hands.gripping = !!this.interaction.held;
     if (this.throwables.held && !player.gliding && (input.justPressed('Mouse0') || input.justPressed('KeyG'))) this.letGo(CONFIG.items.throwSpeed, 1.5);
@@ -267,17 +309,21 @@ export class Session {
       setMoonWindows(ROOMS, camera.position, this.house.windowOpen);
     }
     this.updateMoonShadow(dt);
+    this.family.update(dt, this.seen);
   }
 
   private updateMoonShadow(dt: number) {
     this.moonStale -= dt;
     const v = this.house.world.version + this.house.fixtures.reduce((s, f) => s + (f.kind === 'curtain' ? f.t : 0), 0);
-    if (v !== this.lastVersion && this.moonStale <= 0) {
+    const redraw = v !== this.lastVersion && this.moonStale <= 0;
+    if (redraw) {
       this.lastVersion = v;
       this.moonStale = 0.12;
       this.moon.shadow.needsUpdate = true;
       this.house.showAll(); // hidden rooms still shape the moonlight
-    } else this.house.updateVisibility(this.services.camera.position);
+    }
+    this.seen = this.house.visibleRooms(this.services.camera.position);
+    if (!redraw) this.house.showOnly(this.seen);
   }
 
   dispose() {

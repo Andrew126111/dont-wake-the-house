@@ -13,6 +13,9 @@ export function stairHeight(x: number) {
 export const onStairs = (x: number, z: number) => x > S.x0 && x < S.x1 && z > S.z0 && z < S.z1;
 export const onLanding = (x: number, z: number) => x <= S.x0 && z >= S.z0 && z < S.z1;
 
+/** Where a foot lands: flat treads rather than the smooth ramp the camera uses. */
+export const treadHeight = (x: number) => UP - (stepIndex(x) + 1) * RISE;
+
 /** Which tread somebody is standing on, counted from the top. */
 export const stepIndex = (x: number) => Math.min(S.steps - 1, Math.max(0, Math.floor((x - S.x0) / RUN)));
 

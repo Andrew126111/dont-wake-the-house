@@ -18,10 +18,12 @@ export const lightField = {
   uWinSize: { value: Array.from({ length: MAX_WINDOWS }, () => new THREE.Vector4()) },
   uRoomMin: { value: Array.from({ length: MAX_WINDOWS }, () => new THREE.Vector3()) },
   uRoomMax: { value: Array.from({ length: MAX_WINDOWS }, () => new THREE.Vector3()) },
-  uFlashPos: { value: new THREE.Vector3() },
-  uFlashDir: { value: new THREE.Vector3(0, 0, -1) },
+  /** Beam 0 is the player's, beam 1 belongs to whichever grown-up is up. */
+  uFlashPos: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+  uFlashDir: { value: [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)] },
   uFlashTint: { value: new THREE.Color(CONFIG.flashlight.color) },
-  uFlashPower: { value: 0 },
+  /** Brightness, and how far the beam gets before hitting a wall. */
+  uFlashPower: { value: [new THREE.Vector2(0, 20), new THREE.Vector2(0, 20)] },
 };
 
 /** Pick the nearest windows that moonlight can actually enter. */
@@ -52,8 +54,8 @@ const cosOuter = Math.cos(CONFIG.flashlight.angle).toFixed(4);
 const cosInner = Math.cos(CONFIG.flashlight.angle * 0.35).toFixed(4);
 
 export const LIGHT_FIELD_GLSL = /* glsl */ `
-uniform vec3 uMoonDir, uMoonTint, uFlashPos, uFlashDir, uFlashTint;
-uniform float uFlashPower;
+uniform vec3 uMoonDir, uMoonTint, uFlashPos[2], uFlashDir[2], uFlashTint;
+uniform vec2 uFlashPower[2];
 uniform int uWinCount;
 uniform vec4 uWinPos[${MAX_WINDOWS}], uWinSize[${MAX_WINDOWS}];
 uniform vec3 uRoomMin[${MAX_WINDOWS}], uRoomMax[${MAX_WINDOWS}];
@@ -78,10 +80,14 @@ float moonShaft(vec3 p) {
 }
 
 float flashBeam(vec3 p) {
-  if (uFlashPower <= 0.0) return 0.0;
-  vec3 v = p - uFlashPos;
-  float d = length(v);
-  float cone = smoothstep(${cosOuter}, ${cosInner}, dot(v / max(d, 1e-4), uFlashDir));
-  return uFlashPower * cone * smoothstep(0.05, 0.5, d) / (0.5 + d * d * 0.55);
+  float sum = 0.0;
+  for (int i = 0; i < 2; i++) {
+    if (uFlashPower[i].x <= 0.0) continue;
+    vec3 v = p - uFlashPos[i];
+    float d = length(v);
+    float cone = smoothstep(${cosOuter}, ${cosInner}, dot(v / max(d, 1e-4), uFlashDir[i]));
+    sum += uFlashPower[i].x * cone * smoothstep(0.05, 0.5, d) * smoothstep(uFlashPower[i].y + 0.2, uFlashPower[i].y - 0.2, d) / (0.5 + d * d * 0.55);
+  }
+  return sum;
 }
 `;
