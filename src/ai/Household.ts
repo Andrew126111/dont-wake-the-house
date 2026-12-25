@@ -104,6 +104,11 @@ export class Household {
     this.danger = damp(this.danger, this.threat(), 2.5, dt);
   }
 
+  /** Something woke Mom gently. She will want a glass of water. */
+  thirsty() {
+    this.water = Math.min(this.water, 2.5);
+  }
+
   protected roomOf(p: THREE.Vector3) {
     return this.house.roomAt(p.x, p.y, p.z);
   }

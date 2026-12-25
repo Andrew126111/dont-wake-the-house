@@ -63,11 +63,11 @@ export const CONFIG = {
     stance: { walk: 1, tiptoe: 0.32, crouch: 0.25 },
     socks: 0.65,
     /** Added when a creaky board or stair takes your weight. */
-    creak: { walk: 5, tiptoe: 3.2, crouch: 2.6 },
+    creak: { walk: 6.5, tiptoe: 3.6, crouch: 2.8 },
     /** Extra metres a sound loses on the way to somebody's ears. */
-    wall: 3,
-    floor: 4.5,
-    shutDoor: 3.5,
+    wall: 1.9,
+    floor: 2.2,
+    shutDoor: 1.7,
     door: { perSpeed: 1.5, squeak: 1.9, max: 8, latch: 1.1, shut: 1.6 },
     fixture: { fast: 4.6, slow: 1.3 },
     lightSwitch: 1.6,
@@ -112,7 +112,7 @@ export const CONFIG = {
       notices: 3.4,
       /** Seconds of growling before the first bark. */
       growl: 3.4,
-      bark: 13,
+      bark: 17,
       /** How often he gets up and picks another bed. */
       wander: [55, 105] as const,
     },
@@ -133,12 +133,16 @@ export const CONFIG = {
   },
   present: {
     /** Noise of a good rattle, of peeling, and of a strip tearing. */
-    shake: 2.6, hiss: 0.9, snap: 6.5,
+    shake: 2.6, hiss: 0.9, snap: 11,
     /** Seconds per strip with a steady hand. */
     seconds: 6,
     /** How much the hand wanders, how fast mistakes grow, and how strongly the mouse corrects. */
     tremble: 0.62, slip: 0.7, steer: 3.4,
   },
-  render: { maxPixelRatio: 1.5, fov: 72, near: 0.02, far: 90 },
+  render: {
+    maxPixelRatio: 1.5, fov: 72, near: 0.02, far: 90,
+    /** Automatic resolution: average frame time (s) that counts as slow or fast, and how far to go. */
+    quality: { slow: 1 / 52, fast: 1 / 57, window: 1.2, step: 0.86, min: 0.5, retry: 15 },
+  },
   fx: { dust: 700, snow: 1600 },
 };

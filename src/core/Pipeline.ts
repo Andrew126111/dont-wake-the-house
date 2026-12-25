@@ -121,8 +121,8 @@ export class Pipeline {
     for (let i = 0; i < BLOOM_LEVELS; i++) this.mips.push(new THREE.WebGLRenderTarget(1, 1, hdr));
   }
 
-  resize(w: number, h: number) {
-    const pr = Math.min(devicePixelRatio, CONFIG.render.maxPixelRatio);
+  resize(w: number, h: number, scale = 1) {
+    const pr = Math.min(devicePixelRatio, CONFIG.render.maxPixelRatio) * scale;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     const pw = Math.max(2, Math.floor(w * pr)), ph = Math.max(2, Math.floor(h * pr));

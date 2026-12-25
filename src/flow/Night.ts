@@ -4,15 +4,18 @@ import type { AudioEngine } from '../audio/AudioEngine';
 import { CONFIG } from '../config';
 import type { House } from '../house/House';
 import { UP } from '../house/layout';
+import type { Items } from '../items/Items';
 import type { Flashlight } from '../player/Flashlight';
 import type { Player } from '../player/Player';
 import type { Presents } from './Presents';
 import type { Secrets } from './Secrets';
 
-export type Stage = 'sneak' | 'find' | 'peel' | 'back' | 'bed';
+export type Stage = 'sneak' | 'find' | 'cut' | 'snip' | 'peel' | 'back' | 'bed';
 const GOALS: Record<Stage, string> = {
   sneak: 'Creep down to the Christmas tree',
   find: 'Shake the presents. Which one is yours?',
+  cut: 'The ribbon is knotted tight. Look at it closely.',
+  snip: 'Take the scissors to your present',
   peel: 'Peel the tape. Slowly.',
   back: 'Get back to bed before six',
   bed: '',
@@ -21,6 +24,8 @@ const GOALS: Record<Stage, string> = {
 /** One objective at a time, and a few quiet hints for the first few minutes. */
 export class Night {
   stage: Stage = 'sneak';
+  /** Where Mom’s note says the scissors are. */
+  private where = '';
   /** Shown until the player has done what it says. */
   hint = '';
   private t = 0;
@@ -32,16 +37,21 @@ export class Night {
   onNote: (t: string) => void = () => {};
   onStage: (s: Stage) => void = () => {};
 
-  constructor(private house: House, private player: Player, family: Household, private flashlight: Flashlight, private presents: Presents, private secrets: Secrets, private audio: AudioEngine) {
+  constructor(private house: House, private player: Player, family: Household, private flashlight: Flashlight, presents: Presents, private secrets: Secrets, private audio: AudioEngine, private items: Items) {
     const kidDoor = house.door('kid-hall'), lit = { used: false }, near = (p: THREE.Vector3, d: number) => p.distanceTo(player.camera.position) < d;
     this.hints = [
       { text: '<kbd>Shift</kbd> to tiptoe. The meter in the corner shows how loud you are.', when: () => this.t > 2.5, done: () => this.tiptoed > 1.6 },
       { text: 'Point at the door handle, hold <kbd>E</kbd>, and move the mouse slowly.', when: () => this.tiptoed > 1.6 && near(kidDoor.handle(), 1.9), done: () => kidDoor.angle > 0.7 },
       { text: 'Pale, crooked boards creak. Step around them.', when: () => player.pos.z > 4.3 && player.pos.y > 2.5, done: () => player.pos.y < 2.7 },
       { text: '<kbd>F</kbd> for your flashlight. Other people can see it too.', when: () => { lit.used ||= flashlight.on; return player.pos.y < 0.5 && !lit.used; }, done: () => (lit.used ||= flashlight.on) },
-      { text: 'Someone is awake. Get out of sight: under a bed, behind a curtain, in a wardrobe.', when: () => family.parents.some((p) => p.fsm.current === 'investigating'), done: () => !family.parents.some((p) => p.fsm.current === 'investigating' || p.fsm.current === 'searching') },
+      { text: 'Someone is awake. Get out of sight: under a bed, behind a curtain, in a wardrobe.', when: () => family.parents.some((p) => p.upright && p.fsm.current !== 'returning'), done: () => !family.parents.some((p) => p.awake && p.fsm.current !== 'returning') },
     ].map((h) => ({ ...h, seen: 0 }));
-    presents.onFound = () => this.go('peel');
+    presents.onFound = () => this.go(items.bag.scissors ? 'snip' : 'cut');
+    presents.onKnot = (where) => {
+      this.where = where;
+      this.onNote(`A yellow note in Mom’s writing: “Put the scissors BACK this time. They live in ${where}.”`);
+    };
+    presents.onCut = () => this.go('peel');
     presents.onOpen = () => {
       this.onNote('A snow globe. Inside is a tiny house. It is your house, and there is a light on in your window.');
       this.go('back');
@@ -51,7 +61,7 @@ export class Night {
   }
 
   get goal() {
-    return GOALS[this.stage];
+    return this.stage === 'cut' && this.where ? `Find the scissors. The note says: ${this.where}` : GOALS[this.stage];
   }
 
   private go(s: Stage) {
@@ -75,7 +85,7 @@ export class Night {
     const { player, house } = this, { x, y, z } = player.pos;
     if (player.stance === 'tiptoe' && player.moveAmount > 0.2) this.tiptoed += dt;
     if (this.stage === 'sneak' && y < 0.5 && house.roomAt(x, y, z) === 'living') this.go('find');
-    if (this.stage === 'find' && this.presents.found) this.go('peel');
+    if (this.stage === 'cut' && this.items.bag.scissors) this.go('snip');
 
     // One hint at a time, never for more than twenty seconds.
     this.hint = '';

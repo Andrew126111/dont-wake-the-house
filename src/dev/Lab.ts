@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ROOMS, UP } from '../house/layout';
 import type { Fsm } from '../ai/Fsm';
 import type { App } from '../core/App';
 import { Bot } from './Bot';
@@ -91,6 +92,34 @@ export class Lab extends Bot {
     d.t = 0;
     s.start();
     return true;
+  }
+  /** Keep the house awake with noises in random places and report anybody who gets stuck or walks through things. */
+  soak(minutes: number, every = 20) {
+    const S = this.s, f = S.family, who = { dad: f.dad, mom: f.mom, ellie: f.ellie, dog: f.dog } as unknown as Record<string, { rig: { pos: THREE.Vector3; up?: number }; mover: { stuck: number }; fsm: { current: string } }>;
+    const spots = ROOMS.map((r) => new THREE.Vector3((r.x0 + r.x1) / 2, r.floorY + 0.5, (r.z0 + r.z1) / 2)), stuck: string[] = [], inside: string[] = [], states: Record<string, Set<string>> = {};
+    let next = 1, time = 0;
+    const t0 = performance.now(), noted: Record<string, number> = {};
+    this.sim(minutes * 60, () => {
+      time += 1 / 60;
+      if (time > next) { next = time + every * (0.4 + Math.random() * 1.6); S.noise.emit(spots[Math.floor(Math.random() * spots.length)], 5 + Math.random() * 14, 'soak', 'thrown'); }
+      for (const [k, a] of Object.entries(who)) {
+        (states[k] ??= new Set()).add(a.fsm.current);
+        const p = a.rig.pos, at = `${k} ${a.fsm.current} ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)} @${time.toFixed(0)}s`;
+        if (a.mover.stuck > 3 && time - (noted[k] ?? -99) > 20) { noted[k] = time; stuck.push(at); }
+        if (a.mover.stuck === 0 && !(p.y > 0.02 && p.y < UP - 0.02) && (a.rig.up ?? 1) > 0.95 && !f.nav.nearest(p.x, p.y, p.z, 0.35) && time - (noted[k + 'in'] ?? -99) > 20) { noted[k + 'in'] = time; inside.push(at); }
+      }
+      return !!S.ending;
+    });
+    return { stuck, inside, states: Object.fromEntries(Object.entries(states).map(([k, s]) => [k, [...s].join(' ')])), scenes: S.director.played.join(' '), ended: S.ending?.how ?? null, time: Math.round(time), wall: Math.round(performance.now() - t0) };
+  }
+  /** Point at something and press E on it, as a player would. Returns the prompt that was showing. */
+  press(match: RegExp) {
+    const it = this.s.house.interactables.find((i) => match.test(i.prompt() ?? ''));
+    if (!it) return null;
+    for (let i = 0; i < 3; i++) { this.quick(() => this.aim(it.pos)); this.sim(0.07); }
+    const seen = this.s.interaction.focus?.prompt() ?? 'nothing';
+    if (this.s.interaction.focus === it) this.quick(() => this.tap('KeyE'));
+    return seen;
   }
   draw() {
     this.s.family.beam.light.shadow.needsUpdate = true;

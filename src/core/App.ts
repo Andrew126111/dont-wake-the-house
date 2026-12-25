@@ -7,6 +7,7 @@ import { Menu, type Report } from '../ui/Menu';
 import { Settings } from '../ui/Settings';
 import { Input } from './Input';
 import { Pipeline } from './Pipeline';
+import { Quality } from './Quality';
 import { Session } from './Session';
 
 /** Owns the things that outlive a playthrough: renderer, input and interface. */
@@ -25,6 +26,7 @@ export class App {
   /** Rebuild the house once this frame is finished. */
   private fresh = false;
   private last = 0;
+  private quality = new Quality();
 
   constructor(private canvas: HTMLCanvasElement, ui: HTMLElement) {
     this.pipeline = new Pipeline(canvas);
@@ -112,7 +114,7 @@ export class App {
   private resize() {
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.updateProjectionMatrix();
-    this.pipeline.resize(innerWidth, innerHeight);
+    this.pipeline.resize(innerWidth, innerHeight, this.quality.scale);
   }
 
   /** Advance one frame. Separate from the loop so tests can drive it directly. */
@@ -132,9 +134,10 @@ export class App {
   start() {
     const frame = (now: number) => {
       requestAnimationFrame(frame);
-      const dt = Math.min((now - this.last) / 1000, 0.05);
+      const real = (now - this.last) / 1000, dt = Math.min(real, 0.05);
       this.last = now;
       this.step(Math.max(dt, 0));
+      if (this.playing && !document.hidden && this.quality.sample(real)) this.resize();
     };
     requestAnimationFrame((now) => { this.last = now; frame(now); });
   }

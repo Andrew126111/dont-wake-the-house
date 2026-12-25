@@ -48,6 +48,7 @@ export class Director {
   jumpScares = true;
   /** After the present is open. */
   finale: 'no' | 'dark' | 'waiting' | 'seen' | 'leaving' | 'gone' = 'no';
+  onGone: () => void = () => {};
   private want = 0;
   private scenes: Scene[];
   private now: Scene | null = null;
@@ -439,6 +440,7 @@ export class Director {
       const p = visitor.rig.pos.clone();
       visitor.hide();
       this.finale = 'gone';
+      this.onGone();
       this.t = 0;
       audio.play('whoosh', { pos: p, gain: 0.7, near: 4 });
       audio.play('sleigh', { pos: v(p.x, 6, p.z), gain: 0.7, near: 6, delay: 0.7 });

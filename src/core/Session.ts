@@ -98,7 +98,7 @@ export class Session {
     this.family = new Household(this.house, audio, captions, this.foley, this.noise, this.items, note, new Visible(this.house, this.player, this.flashlight, this.hiding));
     this.family.onCaught = (by) => this.caught(by);
     this.scene.add(this.family.object);
-    this.presents = new Presents(this.house, this.player, audio, this.noise);
+    this.presents = new Presents(this.house, this.player, audio, this.noise, this.items);
     this.presents.onNote = note;
     this.secrets = new Secrets(this.house);
     this.secrets.onFind = (_, text, n, of) => {
@@ -107,12 +107,14 @@ export class Session {
       if (text) note(text);
       note(`Secret ${n} of ${of}`);
     };
-    this.night = new Night(this.house, this.player, this.family, this.flashlight, this.presents, this.secrets, audio);
+    this.night = new Night(this.house, this.player, this.family, this.flashlight, this.presents, this.secrets, audio, this.items);
     this.night.onNote = note;
     this.night.onBed = () => { this.ending = { how: this.night.ending, t: 0, told: false }; if (this.night.ending === 'secret') this.director.farewell(); };
     this.night.onLate = () => { if (!this.ending) { this.ending = { how: 'late', t: 0, told: false }; this.presents.stop(); audio.play('chime', { gain: 0.6 }); captions.say('An alarm clock rings upstairs', null, { seconds: 4 }); } };
     this.nerves = new Nerves(audio);
     this.director = new Director(this.house, this.player, audio, captions, this.foley, this.noise, this.family.nav, this.nerves, this.secrets, this.presents, note);
+    // Bells and hooves on the roof are enough to wake a light sleeper.
+    this.director.onGone = () => this.family.thirsty();
     this.scene.add(this.director.object);
     this.interaction = new Interaction(this.house, this.player, (d) => this.tryLock(d));
     this.wire();

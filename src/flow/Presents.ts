@@ -6,7 +6,7 @@ import { clamp, smoothstep } from '../core/math';
 import type { Input } from '../core/Input';
 import type { House } from '../house/House';
 import type { Kit } from '../house/Kit';
-import { Items } from '../items/Items';
+import { Items, SCISSORS } from '../items/Items';
 import type { NoiseSystem } from '../noise/NoiseSystem';
 import type { Player } from '../player/Player';
 
@@ -45,9 +45,17 @@ export class Presents {
   pulling = false;
   opened = 0;
   found = false;
+  /** Mom ties a knot like a sailor. */
+  knotted = true;
+  /** She also leaves notes for Dad. */
+  noteRead = false;
   onNote: (t: string) => void = () => {};
   onFound: () => void = () => {};
   onOpen: () => void = () => {};
+  onKnot: (where: string) => void = () => {};
+  onCut: () => void = () => {};
+  private bow!: THREE.Group;
+  private cut = 0;
   private strips: THREE.Object3D[] = [];
   private lid!: THREE.Object3D;
   private globe!: THREE.Object3D;
@@ -57,7 +65,7 @@ export class Presents {
   private jolt = 0;
   private push = 0;
 
-  constructor(private house: House, private player: Player, private audio: AudioEngine, private noise: NoiseSystem) {
+  constructor(private house: House, private player: Player, private audio: AudioEngine, private noise: NoiseSystem, private items: Items) {
     const tree = house.marks.get('tree')!, papers = [...PAPERS].sort(() => house.rnd() - 0.5);
     const places: [number, number][] = [[0.98, -0.3], [1.06, 0.28], [0.6, 0.86], [0.02, 1.02], [1.36, -0.02]];
     const mine = Math.floor(house.rnd() * 5);
@@ -75,9 +83,10 @@ export class Presents {
         prompt: () => {
           if (this.peeling || g.shakeT >= 0) return null;
           if (!g.shaken) return `Shake the ${g.colour} present`;
-          return g.mine && !this.opened ? 'Peel the tape' : null;
+          if (!g.mine || this.opened) return null;
+          return !this.knotted ? 'Peel the tape' : items.bag.scissors ? 'Cut the ribbon' : 'Pull at the knot';
         },
-        use: () => (g.shaken ? this.begin(g) : this.shake(g)),
+        use: () => (!g.shaken ? this.shake(g) : this.knotted ? this.untie(g) : this.begin(g)),
       });
     });
     house.updaters.push((_, dt) => this.animate(dt));
@@ -122,6 +131,20 @@ export class Presents {
       for (const [x, z] of [[-0.036, 0.012], [0.036, -0.006], [0.03, 0.022]]) k.part(new THREE.ConeGeometry(0.009, 0.03, 6), [x, 0.061, z], 0x3b5a41);
     });
     const glass = new THREE.Mesh(new THREE.SphereGeometry(0.066, 24, 18), new THREE.MeshPhysicalMaterial({ color: 0xbcd6ff, transparent: true, opacity: 0.2, roughness: 0.05, depthWrite: false }));
+    // The ribbon, in two halves that spring apart when it is cut.
+    this.bow = new THREE.Group();
+    g.add(this.bow);
+    for (const s of [-1, 1]) {
+      const half = Items.model(house, this.bow, (k) => {
+        const r = 0xb23a3c, x = (s * w) / 4;
+        k.box(w / 2 + 0.006, 0.004, 0.026, x, h + 0.013, 0, r, { surface: 'satin', bevel: 0 }).box(0.004, h + 0.014, 0.026, s * (w / 2 + 0.004), 0, 0, r, { surface: 'satin', bevel: 0 });
+        k.box(0.026, 0.004, d / 2 + 0.006, 0, h + 0.014, (s * d) / 4, r, { surface: 'satin', bevel: 0 }).box(0.026, h + 0.014, 0.004, 0, 0, s * (d / 2 + 0.005), r, { surface: 'satin', bevel: 0 });
+        k.part(new THREE.TorusGeometry(0.036, 0.01, 6, 16), [s * 0.036, h + 0.03, 0], r, { surface: 'satin', rot: [0.9, 0, s * 0.5], scale: [1, 0.7, 1] }).box(0.018, 0.003, 0.07, s * 0.02, h + 0.018, 0.045, r, { surface: 'satin', rot: [0.12, s * 0.5, 0], bevel: 0 });
+        if (s > 0) for (let i = 0; i < 5; i++) k.ball(0.012, Math.sin(i * 2.4) * 0.008, h + 0.02 + i * 0.004, Math.cos(i * 2.4) * 0.008, r, { surface: 'satin' }, 1);
+        else k.box(0.062, 0.001, 0.05, -0.07, h + 0.019, 0.05, 0xf6e9a8, { rot: [0.05, 0.3, 0], bevel: 0 });
+      });
+      half.userData.side = s;
+    }
     glass.position.y = 0.092;
     this.globe.add(glass);
     this.globe.position.set(0, 0.02, 0);
@@ -131,6 +154,22 @@ export class Presents {
   private shake(g: Gift) {
     g.shakeT = 0;
     this.audio.play('paper', { pos: g.home, gain: 0.4 });
+  }
+
+  private untie(g: Gift) {
+    if (this.items.bag.scissors) {
+      this.knotted = false;
+      this.cut = 0.001;
+      this.audio.play('snap', { pos: g.home, gain: 0.35, rate: 1.7 });
+      this.audio.play('paper', { pos: g.home, gain: 0.3, rate: 1.4 });
+      this.noise.emit(g.home, 1.6, 'scissors');
+      this.onCut();
+      return;
+    }
+    this.audio.play('paper', { pos: g.home, gain: 0.35, rate: 0.8 });
+    this.noise.emit(g.home, 1.4, 'paper');
+    this.noteRead = true;
+    this.onKnot(SCISSORS[this.items.placed.find((p) => p.kind === 'scissors')!.spot]);
   }
 
   /** Lift, rattle, set down. */
@@ -153,6 +192,17 @@ export class Presents {
         this.audio.play('hit-soft', { pos: g.home, gain: 0.25 });
         this.onNote(g.tag);
         if (g.mine) { this.found = true; this.onFound(); }
+      }
+    }
+    if (this.cut > 0 && this.cut < 1) {
+      this.cut = Math.min(1, this.cut + dt / 0.9);
+      const k = 1 - (1 - this.cut) ** 3;
+      for (const half of this.bow.children) {
+        const s = half.userData.side as number;
+        half.position.set(s * k * 0.3, -k * k * 0.2 + Math.sin(k * Math.PI) * 0.06, -k * 0.06);
+        half.rotation.z = -s * k * 0.5;
+        half.scale.y = 1 - k * 0.93;
+        half.position.y = Math.max(half.position.y, 0) * (1 - k);
       }
     }
     if (this.opened > 0 && this.opened < 1) this.opened = Math.min(1, this.opened + dt / 3.2);

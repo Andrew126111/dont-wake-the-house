@@ -42,7 +42,10 @@ export class Sister implements Listener {
     this.rig.onStep = (p) => w.foley.tread(p, 'bare', 0.6);
     this.mover = new Mover(house, new NavGrid(house, 0.18, 1.1), this.rig, 4.2);
     this.mover.speed = T.walk;
-    this.cookie = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.012, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8a5230, roughness: 0.9 }));
+    this.cookie = this.rig.lit.part((k) => {
+      k.cyl(0.035, 0.035, 0.012, 0, 0, 0, 0xb9733f, { rot: [Math.PI / 2, 0, 0] }, 16);
+      for (let i = 0; i < 6; i++) k.ball(0.0045, Math.cos(i) * 0.02, Math.sin(i * 1.7) * 0.02, 0.013, [0xb5303a, 0x3f6b50, 0xf4f1ea][i % 3], {}, 1);
+    });
     this.cookie.visible = false;
     this.rig.object.add(this.cookie);
     const self = this;
