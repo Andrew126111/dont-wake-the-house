@@ -26,33 +26,12 @@ export function windowFittings(kit: Kit, r: RoomDef, o: Opening) {
   }
 }
 
-/** A panelled door standing closed in its frame. */
-export function closedDoor(kit: Kit, r: RoomDef, o: Opening, knobSide: 1 | -1) {
-  const c = 0xe4dac4, h = o.top;
-  const bar = (u: number, v: number, w: number, hh: number, d: number, inset: number, color: number, bevel = 0.006) => wallBar(kit, r, o.wall, u, v, w, hh, d, color, inset, 'satin', bevel);
-  bar(o.at, 0.008, o.width - 0.012, h - 0.014, 0.04, 0.05, c);
-  for (const s of [-1, 1])
-    for (const [v, ph] of [[0.16, 0.62], [0.92, 0.92]]) {
-      const u = o.at + s * o.width * 0.225, pw = o.width * 0.33;
-      bar(u, v, pw, ph, 0.012, 0.013, 0xc9bea5, 0.004);
-      bar(u, v + 0.035, pw - 0.07, ph - 0.07, 0.018, 0.013, c, 0.008);
-    }
-  const u = o.at + knobSide * (o.width / 2 - 0.075);
-  const f = wallFrame(r, o.wall);
-  bar(u, 0.88, 0.045, 0.17, 0.008, 0.01, 0xb08c46);
-  const k = kit.at(0, 0);
-  const p = f.point(u, 0, -0.032), stem = f.point(u, 0, -0.01);
-  k.ball(0.031, p.x, 0.97, p.z, 0xc9a04e, { surface: 'metal' }).ball(0.016, stem.x, 0.97, stem.z, 0xc9a04e, { surface: 'metal' }, 1);
-  const a = f.point(o.at - o.width / 2, 0, 0.01), b = f.point(o.at + o.width / 2, h, 0.05);
-  kit.world.add({ x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), y0: a.y, y1: b.y, z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) });
-}
-
 /** One hanging curtain panel that stirs in the draught. */
 export class Curtain {
-  readonly mesh: THREE.Mesh;
+  private mesh: THREE.Mesh;
   private rest: Float32Array;
 
-  constructor(r: RoomDef, o: Opening, side: -1 | 1, color: number, width = 0.34) {
+  constructor(kit: Kit, r: RoomDef, o: Opening, side: -1 | 1, color: number, width = 0.34) {
     const f = wallFrame(r, o.wall);
     const top = o.top + 0.13, bottom = Math.max(0.03, o.bottom - 0.3), NU = 30, NV = 10;
     const g = new THREE.PlaneGeometry(1, 1, NU, NV);
@@ -68,15 +47,17 @@ export class Curtain {
     }
     g.computeVertexNormals();
     this.rest = Float32Array.from(pos.array);
-    this.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide }));
+    this.mesh = new THREE.Mesh(g, kit.room.material({ color, roughness: 0.95, side: THREE.DoubleSide }));
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.normal = f.normal;
     this.phase = o.at * 3 + side;
+    kit.room.group.add(this.mesh);
+    kit.room.house.updaters.push((t) => { if (kit.room.group.visible) this.update(t); });
   }
   private normal: THREE.Vector3;
   private phase: number;
 
-  update(time: number) {
+  private update(time: number) {
     const pos = this.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
     const row = 31, rows = pos.count / row;
     const gust = 0.5 + 0.5 * Math.sin(time * 0.37 + this.phase);
@@ -98,5 +79,62 @@ export function curtainRod(kit: Kit, r: RoomDef, o: Opening) {
   for (const s of [-1, 1]) {
     const p = wallFrame(r, o.wall).point(o.at + s * (o.width / 2 + 0.22), 0, -0.086);
     kit.at(0, 0).ball(0.026, p.x, o.top + 0.131, p.z, 0xc9a04e, { surface: 'metal' });
+  }
+}
+
+/** Floor-length drapes on a deep pole. Drawn shut, they are a hiding place. */
+export class Drapes {
+  private meshes: { mesh: THREE.Mesh; side: -1 | 1 }[] = [];
+  private shut = 0;
+  private sway = 0;
+  private readonly f;
+
+  constructor(kit: Kit, private r: RoomDef, private o: Opening, color: number, private depth = 0.42) {
+    this.f = wallFrame(r, o.wall);
+    const mat = kit.room.material({ color, roughness: 0.95, side: THREE.DoubleSide });
+    for (const side of [-1, 1] as const) {
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 40, 8), mat);
+      mesh.castShadow = mesh.receiveShadow = true;
+      kit.room.group.add(mesh);
+      this.meshes.push({ mesh, side });
+    }
+    const top = r.height - 0.22;
+    wallBar(kit, r, o.wall, o.at, top, o.width + 0.9, 0.026, 0.026, 0xb08c46, -depth, 'metal', 0.01);
+    for (const s of [-1, 1]) {
+      const a = this.f.point(o.at + s * (o.width / 2 + 0.42), 0, 0), b = this.f.point(o.at + s * (o.width / 2 + 0.42), 0, -depth);
+      kit.at(0, 0).tube([[a.x, top + 0.013, a.z], [(a.x + b.x) / 2, top + 0.013, (a.z + b.z) / 2], [b.x, top + 0.013, b.z]], 0.01, 0xb08c46, { surface: 'metal' }, false, 4);
+    }
+    const house = kit.room.house;
+    const pos = this.f.point(o.at, 1.05, -depth);
+    const fix = kit.fixture('curtain', 'curtains', pos, (t) => { this.shut = 1 - t; this.shape(0); });
+    fix.open = true;
+    fix.set(1);
+    fix.onMove = (t) => house.windowOpen.set(o.id, t);
+    const a = this.f.point(o.at - o.width / 2 - 0.3, 0, 0), b = this.f.point(o.at + o.width / 2 + 0.3, 0, -depth + 0.02);
+    house.hides.push({ name: 'behind the curtains', low: false, y0: r.floorY, y1: r.floorY + 0.5, x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z), ready: () => !fix.open && fix.t < 0.1 });
+    house.updaters.push((time) => {
+      // Stir in the draught, and bulge if the player brushes past.
+      this.sway = Math.sin(time * 0.8 + o.at) * 0.012;
+      if (kit.room.group.visible) this.shape(time);
+    });
+  }
+
+  private shape(time: number) {
+    const { o, r, f } = this;
+    const top = r.height - 0.23, bottom = 0.02;
+    for (const { mesh, side } of this.meshes) {
+      const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const span = 0.32 + (o.width / 2 + 0.06) * this.shut;
+      const folds = 7, amp = 0.05 - 0.028 * this.shut;
+      for (let j = 0; j <= 8; j++)
+        for (let i = 0; i <= 40; i++) {
+          const s = i / 40, t = j / 8;
+          const p = f.point(o.at + side * (o.width / 2 + 0.38 - s * span), top + (bottom - top) * t, -this.depth - Math.sin(s * Math.PI * 2 * folds) * amp * (0.6 + 0.4 * t) - this.sway * t * t * Math.sin(s * 3 + time * 0.3));
+          pos.setXYZ(j * 41 + i, p.x, p.y, p.z);
+        }
+      pos.needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+      mesh.geometry.computeBoundingSphere();
+    }
   }
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../config';
 import type { Input } from '../core/Input';
 import { clamp, damp, lerp, smoothstep } from '../core/math';
-import type { CollisionWorld } from '../house/CollisionWorld';
+import type { House } from '../house/House';
 
 const P = CONFIG.player;
 export type Stance = 'walk' | 'tiptoe' | 'crouch';
@@ -28,7 +28,10 @@ export class Player {
   private targetPitch = 0;
   private time = 0;
 
-  constructor(readonly camera: THREE.PerspectiveCamera, private world: CollisionWorld) {
+  private readonly world;
+
+  constructor(readonly camera: THREE.PerspectiveCamera, private house: House) {
+    this.world = house.world;
     camera.rotation.order = 'YXZ';
   }
 
@@ -37,6 +40,12 @@ export class Player {
     this.vel.set(0, 0);
     this.yaw = this.targetYaw = yaw;
     this.pitch = this.targetPitch = pitch;
+  }
+
+  /** Turn the head without snapping. */
+  lookTowards(yaw: number, pitch: number) {
+    this.targetYaw += Math.atan2(Math.sin(yaw - this.targetYaw), Math.cos(yaw - this.targetYaw));
+    this.targetPitch = clamp(pitch, -P.maxPitch, P.maxPitch);
   }
 
   update(dt: number, input: Input) {
@@ -73,7 +82,7 @@ export class Player {
     // Only count as low once the head has actually come down.
     const low = this.stance === 'crouch' && this.eye < P.crouchEye + 0.06;
     const height = low ? P.crawlHeight : Math.max(this.eye, P.crouchEye) + P.headroom;
-    const next = this.world.move(x, z, this.vel.x * dt, this.vel.y * dt, P.radius, y + 0.02, y + height);
+    const next = this.world.move(x, z, this.vel.x * dt, this.vel.y * dt, P.radius, y + 0.09, y + height);
     const moved = Math.hypot(next.x - x, next.z - z);
     if (dt > 0) {
       // Losing speed against a wall also stops the head bob.
@@ -83,6 +92,7 @@ export class Player {
     }
     this.pos.x = next.x;
     this.pos.z = next.z;
+    this.pos.y = damp(y, this.house.groundAt(next.x, next.z, y), 18, dt);
 
     const v = Math.hypot(this.vel.x, this.vel.y);
     this.moveAmount = damp(this.moveAmount, Math.min(1, v / P.speed.walk), 10, dt);

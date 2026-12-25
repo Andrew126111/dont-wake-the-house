@@ -1,23 +1,27 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { plankTexture, starWallpaper } from './textures';
+import { litMaterial, type LightSet } from './lights';
+import { carpetTexture, plankTexture, tileTexture, wallpaper, type Wallpaper } from './textures';
 
-export type Surface = 'matte' | 'satin' | 'metal' | 'plank' | 'paper' | 'glow';
+export type Surface = 'matte' | 'satin' | 'metal' | 'plank' | 'tile' | 'carpet' | 'paper' | 'glow';
+export type SurfaceSet = Record<Surface, THREE.Material>;
 
-function makeMaterials(): Record<Surface, THREE.Material> {
-  const std = (p: THREE.MeshStandardMaterialParameters) =>
-    new THREE.MeshStandardMaterial({ vertexColors: true, ...p });
+/** One set per room. They share compiled shaders and textures; only the light uniforms differ. */
+export function makeSurfaces(lights: LightSet, paper: Wallpaper): SurfaceSet {
+  const std = (p: THREE.MeshStandardMaterialParameters) => litMaterial({ vertexColors: true, ...p }, lights, true);
   return {
     matte: std({ roughness: 0.92 }),
     satin: std({ roughness: 0.48 }),
     metal: std({ roughness: 0.32, metalness: 0.55 }),
     plank: std({ roughness: 0.56, map: plankTexture() }),
-    paper: std({ roughness: 0.95, map: starWallpaper() }),
+    tile: std({ roughness: 0.3, map: tileTexture() }),
+    carpet: std({ roughness: 1, map: carpetTexture() }),
+    paper: std({ roughness: 0.95, map: wallpaper(paper) }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
   };
 }
-let shared: Record<Surface, THREE.Material> | undefined;
-export const surfaceMaterials = () => (shared ??= makeMaterials());
+
+const KEEP = ['position', 'normal', 'uv', 'color', 'vis'];
 
 /** Collects coloured geometry and merges it into one mesh per surface type. */
 export class StaticBatch {
@@ -25,7 +29,7 @@ export class StaticBatch {
 
   /** Takes ownership of `geo`. Pass a colour, or give the geometry its own colour attribute. */
   add(geo: THREE.BufferGeometry, surface: Surface, color?: THREE.Color, matrix?: THREE.Matrix4, floorY?: number) {
-    let g = geo.index ? geo.toNonIndexed() : geo;
+    const g = geo.index ? geo.toNonIndexed() : geo;
     if (matrix) g.applyMatrix4(matrix);
     const pos = g.getAttribute('position');
     if (color) {
@@ -40,21 +44,21 @@ export class StaticBatch {
       }
       g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     }
-    for (const name of Object.keys(g.attributes))
-      if (!['position', 'normal', 'uv', 'color'].includes(name)) g.deleteAttribute(name);
+    if (!g.getAttribute('vis')) g.setAttribute('vis', new THREE.BufferAttribute(new Uint8Array(pos.count * 4).fill(255), 4, true));
+    for (const name of Object.keys(g.attributes)) if (!KEEP.includes(name)) g.deleteAttribute(name);
     const list = this.parts.get(surface) ?? [];
     list.push(g);
     this.parts.set(surface, list);
   }
 
-  build(): THREE.Group {
+  build(materials: SurfaceSet, isStatic = true): THREE.Group {
     const group = new THREE.Group();
     for (const [surface, list] of this.parts) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), surfaceMaterials()[surface]);
-      mesh.name = `static-${surface}`;
+      const mesh = new THREE.Mesh(mergeGeometries(list), materials[surface]);
+      mesh.name = surface;
       mesh.castShadow = surface !== 'glow';
       mesh.receiveShadow = surface !== 'glow';
-      mesh.matrixAutoUpdate = false;
+      if (isStatic) mesh.matrixAutoUpdate = false;
       group.add(mesh);
       list.forEach((g) => g.dispose());
     }

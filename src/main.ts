@@ -1,8 +1,8 @@
 import './ui/style.css';
-import { Game } from './core/Game';
+import { App } from './core/App';
 
-const game = new Game(document.querySelector<HTMLCanvasElement>('#view')!, document.querySelector<HTMLElement>('#ui')!);
-game.start();
+const app = new App(document.querySelector<HTMLCanvasElement>('#view')!, document.querySelector<HTMLElement>('#ui')!);
+app.start();
 
 // Handle for poking at the game from the console during development.
-if (import.meta.env.DEV) Object.assign(window, { game });
+if (import.meta.env.DEV) void import('./dev/Bot').then(({ Bot }) => Object.assign(window, { app, Bot }));

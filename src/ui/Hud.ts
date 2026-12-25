@@ -1,4 +1,4 @@
-import type { Flashlight } from '../player/Flashlight';
+import type { Session } from '../core/Session';
 
 const CONTROLS: [string, string][] = [
   ['W A S D', 'Move'],
@@ -7,21 +7,27 @@ const CONTROLS: [string, string][] = [
   ['Ctrl or C', 'Crouch'],
   ['Q and R', 'Lean'],
   ['F', 'Flashlight'],
+  ['E', 'Interact'],
+  ['Hold E', 'Swing doors with the mouse'],
 ];
 
-/** Start and pause card, plus the battery gauge. */
+/** Start and pause card, prompts and the battery gauge. */
 export class Hud {
   private card = document.createElement('button');
   private battery = document.createElement('div');
   private fill = document.createElement('i');
   private shownFor = 0;
+  private prompt = document.createElement('div');
+  private dot = document.createElement('div');
 
   constructor(root: HTMLElement, onPlay: () => void) {
     this.card.className = 'card';
     this.battery.className = 'battery';
     this.battery.setAttribute('role', 'img');
     this.battery.append(this.fill);
-    root.append(this.card, this.battery);
+    this.prompt.className = 'prompt';
+    this.dot.className = 'dot';
+    root.append(this.dot, this.prompt, this.battery, this.card);
     this.card.addEventListener('click', onPlay);
     this.showCard('title');
   }
@@ -41,7 +47,15 @@ export class Hud {
     this.card.blur();
   }
 
-  update(dt: number, f: Flashlight) {
+  update(dt: number, s: Session) {
+    const f = s.flashlight;
+    const text = s.interaction.focus?.prompt() ?? '';
+    if (this.prompt.dataset.text !== text) {
+      this.prompt.dataset.text = text;
+      this.prompt.innerHTML = text ? `<kbd>E</kbd> ${text}` : '';
+    }
+    this.prompt.classList.toggle('visible', !!text);
+    this.dot.classList.toggle('active', !!text);
     this.shownFor = f.on ? 1.5 : Math.max(0, this.shownFor - dt);
     this.battery.classList.toggle('visible', this.shownFor > 0);
     this.battery.classList.toggle('low', f.battery < 0.15);

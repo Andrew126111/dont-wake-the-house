@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { makeRng } from '../../core/math';
 import type { Kit } from '../Kit';
+import { drawer, hideBox } from './common';
 
 const WOOD = 0x8a5a36, WOOD_DARK = 0x5d3a24, CREAM = 0xe9e0cb, BRASS = 0xc9a04e;
 const RED = 0xb5403d, BLUE = 0x46699c, GREEN = 0x4d7a58, MUSTARD = 0xd6a445;
 
 /** Single bed, head at local -z. High enough for a small kid to crawl under. */
-export function bed(k: Kit) {
+export function bed(k: Kit, colors = [RED, CREAM, BLUE, MUSTARD, GREEN, 0xc97b5b], foldedBack = true) {
   const w = 1.05, l = 2.0, under = 0.47;
   for (const x of [-w / 2 + 0.035, w / 2 - 0.035]) {
     k.box(0.07, 1.12, 0.07, x, 0, -l / 2 + 0.035, WOOD).ball(0.05, x, 1.16, -l / 2 + 0.035, WOOD, { surface: 'satin' });
@@ -39,11 +40,10 @@ export function bed(k: Kit) {
 
   // Patchwork quilt: puffy squares that follow the mattress and hang over the sides.
   const rnd = makeRng(7);
-  const colors = [RED, CREAM, BLUE, MUSTARD, GREEN, 0xc97b5b];
   const cols = 8, rows = 9, s = 0.166;
   for (let i = 0; i < cols; i++)
     for (let j = 0; j < rows; j++) {
-      if (i <= 2 && j <= 1) continue; // thrown back on the side you climbed out of
+      if (foldedBack && i <= 2 && j <= 1) continue; // thrown back on the side you climbed out of
       const across = (i - (cols - 1) / 2) * s, z = -0.42 + j * s;
       const over = Math.abs(across) - (w / 2 - 0.045);
       const c = colors[(i * 2 + j * 3 + Math.floor(rnd() * 2)) % colors.length];
@@ -51,17 +51,15 @@ export function bed(k: Kit) {
       if (over <= 0.02) k.box(s, 0.05, s, across, 0.7 + lump, z, c, { bevel: 0.022, rot: [(rnd() - 0.5) * 0.06, 0, (rnd() - 0.5) * 0.06] });
       else k.box(0.05, s + 0.02, s, Math.sign(across) * (w / 2 + 0.018), 0.575 + (rnd() - 0.5) * 0.015, z, c, { bevel: 0.022, rot: [0, 0, Math.sign(across) * 0.07] });
     }
-  for (let i = 0; i < 3; i++) k.box(0.17, 0.045, 0.2, -0.38 + i * 0.165, 0.745, -0.05 + i * 0.012, 0xddd4be, { bevel: 0.02, rot: [0.22, 0.1, 0.03] });
+  if (foldedBack) for (let i = 0; i < 3; i++) k.box(0.17, 0.045, 0.2, -0.38 + i * 0.165, 0.745, -0.05 + i * 0.012, 0xddd4be, { bevel: 0.02, rot: [0.22, 0.1, 0.03] });
+  k.room.house.hides.push({ ...hideBox(k, w - 0.08, l - 0.2), name: 'under the bed', low: true });
 }
 
-export function nightstand(k: Kit) {
+export function nightstand(k: Kit, slots: [string?, string?] = []) {
   k.box(0.46, 0.035, 0.4, 0, 0.55, 0, WOOD, { surface: 'satin' });
   k.box(0.42, 0.4, 0.36, 0, 0.15, 0, WOOD);
   for (const x of [-0.18, 0.18]) for (const z of [-0.15, 0.15]) k.cyl(0.02, 0.014, 0.15, x, 0, z, WOOD_DARK, {}, 8);
-  for (const y of [0.175, 0.365]) {
-    k.box(0.37, 0.165, 0.016, 0, y, 0.184, 0x9a6a42, { surface: 'satin' });
-    k.ball(0.015, 0, y + 0.085, 0.203, BRASS, { surface: 'metal' }, 1);
-  }
+  [0.175, 0.365].forEach((y, i) => drawer(k, 'drawer', 0.37, 0.165, 0.34, 0, y, 0.184, 0x9a6a42, slots[i]));
   k.solid(0.46, 0.58, 0.4, 0, 0, 0);
 }
 
@@ -90,15 +88,13 @@ export function alarmClock(k: Kit) {
 }
 
 /** Desk with drawers on the right and open knee space. */
-export function desk(k: Kit) {
+export function desk(k: Kit, slot?: string, color = 0x7f9db0) {
   const w = 1.2, d = 0.55, h = 0.68;
   k.box(w, 0.035, d, 0, h, 0, WOOD, { surface: 'satin' });
-  k.box(0.38, 0.52, d - 0.06, w / 2 - 0.22, 0.14, 0, 0x7f9db0);
+  k.box(0.38, 0.52, d - 0.06, w / 2 - 0.22, 0.14, 0, color);
   k.box(w - 0.44, 0.12, 0.02, -0.18, h - 0.12, -d / 2 + 0.05, WOOD);
-  for (const y of [0.16, 0.33, 0.5]) {
-    k.box(0.34, 0.15, 0.016, w / 2 - 0.22, y, d / 2 - 0.022, 0x95b2c4, { surface: 'satin' });
-    k.ball(0.013, w / 2 - 0.22, y + 0.075, d / 2 - 0.004, BRASS, { surface: 'metal' }, 1);
-  }
+  const face = new THREE.Color(color).offsetHSL(0, 0, 0.07).getHex();
+  [0.16, 0.33, 0.5].forEach((y, i) => drawer(k, 'desk drawer', 0.34, 0.15, d - 0.1, w / 2 - 0.22, y, d / 2 - 0.022, face, i === 2 ? slot : undefined));
   for (const z of [-d / 2 + 0.05, d / 2 - 0.05]) {
     k.box(0.045, h, 0.045, -w / 2 + 0.05, 0, z, WOOD_DARK);
     k.solid(0.05, h, 0.05, -w / 2 + 0.05, 0, z);
@@ -135,26 +131,6 @@ export function deskClutter(k: Kit) {
   for (const [x, z] of [[0.17, 0.12], [0.25, 0.02]]) k.ball(0.026, x, 0.022, z, 0xeee6d0, {}, 1);
 }
 
-/** Tall wardrobe; doors face local +z. */
-export function wardrobe(k: Kit) {
-  const w = 1.1, d = 0.55, h = 1.92, body = 0x6c8794, door = 0x86a3b0;
-  k.box(w, h - 0.1, d, 0, 0.08, 0, body);
-  k.box(w + 0.06, 0.07, d + 0.05, 0, h - 0.04, 0, body, { surface: 'satin', bevel: 0.025 });
-  k.box(w + 0.03, 0.09, d + 0.02, 0, 0, 0, body);
-  for (const s of [-1, 1]) {
-    k.box(w / 2 - 0.035, h - 0.24, 0.024, s * (w / 4 - 0.004), 0.14, d / 2 + 0.006, door, { surface: 'satin' });
-    for (const [y, ph] of [[0.24, 0.6], [0.94, 0.8]]) {
-      k.box(w / 2 - 0.17, ph, 0.012, s * (w / 4), y, d / 2 + 0.02, body, { bevel: 0.005 });
-      k.box(w / 2 - 0.22, ph - 0.05, 0.012, s * (w / 4), y + 0.025, d / 2 + 0.025, door, { bevel: 0.005 });
-    }
-    k.ball(0.019, s * 0.05, 0.98, d / 2 + 0.036, BRASS, { surface: 'metal' });
-  }
-  // Boxes on top.
-  k.box(0.42, 0.2, 0.34, -0.26, h + 0.03, 0, 0xb08a5c, { rot: [0, 0.1, 0] }).box(0.44, 0.03, 0.36, -0.26, h + 0.21, 0, 0xc29c6b, { rot: [0, 0.1, 0] });
-  k.box(0.3, 0.13, 0.28, 0.27, h + 0.03, 0.02, RED, { rot: [0, -0.2, 0] });
-  k.solid(w + 0.03, h, d + 0.03, 0, 0, 0);
-}
-
 export function bookshelf(k: Kit) {
   const w = 1.15, d = 0.27, h = 1.35;
   k.box(w, h, 0.02, 0, 0, -d / 2 + 0.01, WOOD_DARK);
@@ -188,17 +164,13 @@ export function bookshelf(k: Kit) {
   k.solid(w, h, d, 0, 0, 0);
 }
 
-export function dresser(k: Kit) {
+export function dresser(k: Kit, slot?: string, body = CREAM, face = 0xf3ecd9) {
   const w = 0.92, d = 0.42, h = 0.8;
   k.box(w, 0.035, d, 0, h - 0.035, 0, WOOD, { surface: 'satin' });
-  k.box(w - 0.05, h - 0.13, d - 0.04, 0, 0.1, 0, CREAM);
+  k.box(w - 0.05, h - 0.13, d - 0.04, 0, 0.1, 0, body);
   for (const x of [-1, 1]) for (const z of [-1, 1]) k.cyl(0.025, 0.017, 0.1, x * (w / 2 - 0.07), 0, z * (d / 2 - 0.06), WOOD, {}, 8);
-  for (const y of [0.125, 0.34, 0.555])
-    for (const x of y > 0.5 ? [-0.21, 0.21] : [0]) {
-      const dw = y > 0.5 ? 0.4 : 0.82;
-      k.box(dw, 0.19, 0.018, x, y, d / 2 - 0.014, 0xf3ecd9, { surface: 'satin' });
-      for (const kx of dw > 0.5 ? [-0.22, 0.22] : [0]) k.ball(0.016, x + kx, y + 0.095, d / 2 + 0.006, BRASS, { surface: 'metal' }, 1);
-    }
+  for (const y of [0.125, 0.34]) drawer(k, 'dresser drawer', 0.82, 0.19, d - 0.06, 0, y, d / 2 - 0.014, face, y > 0.2 ? slot : undefined);
+  for (const x of [-0.21, 0.21]) drawer(k, 'dresser drawer', 0.4, 0.19, d - 0.06, x, 0.555, d / 2 - 0.014, face);
   k.solid(w, h, d, 0, 0, 0);
 }
 
@@ -254,8 +226,9 @@ export function telescope(k: Kit) {
   k.solid(0.34, 1.15, 0.34, 0, 0, 0);
 }
 
-export function rug(k: Kit, radius: number) {
-  const rings = [BLUE, CREAM, RED, CREAM, 0x6a8ab4, CREAM, MUSTARD];
+export function rug(k: Kit, radius: number, rings = [BLUE, CREAM, RED, CREAM, 0x6a8ab4, CREAM, MUSTARD]) {
+  const at = k.toWorld(0, 0, 0);
+  k.room.house.rug(at.x, at.z, radius * 2.1, radius * 1.75, k.floorY);
   rings.forEach((c, i) => {
     const r = radius * (1 - i * 0.138);
     k.part(new THREE.CylinderGeometry(r, r + 0.004, 0.012, 48), [0, 0.004 + i * 0.0014, 0], c, { scale: [1.2, 1, 1] });

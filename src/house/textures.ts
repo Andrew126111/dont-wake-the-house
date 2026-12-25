@@ -15,8 +15,7 @@ function canvasTexture(w: number, h: number, paint: (g: CanvasRenderingContext2D
 }
 
 /** One floorboard: grain along u, with darkened seams at v = 0 and v = 1. */
-export function plankTexture() {
-  return canvasTexture(1024, 128, (g) => {
+export const plankTexture = () => once('plank', () => canvasTexture(1024, 128, (g) => {
     const rnd = makeRng(11);
     g.fillStyle = '#ececec';
     g.fillRect(0, 0, 1024, 128);
@@ -49,12 +48,12 @@ export function plankTexture() {
     seam.addColorStop(1, 'rgba(15,8,5,.95)');
     g.fillStyle = seam;
     g.fillRect(0, 0, 1024, 128);
-  });
-}
+}));
 
-/** Near-white wallpaper with stars and moons, tinted by the wall colour. */
-export function starWallpaper() {
-  return canvasTexture(512, 512, (g) => {
+export type Wallpaper = 'stars' | 'stripes' | 'damask' | 'leaves' | 'plain' | 'dots';
+
+const PAPERS: Record<Wallpaper, (g: CanvasRenderingContext2D) => void> = {
+  stars(g) {
     g.fillStyle = '#dfe3ea';
     g.fillRect(0, 0, 512, 512);
     const star = (x: number, y: number, r: number, a: number) => {
@@ -84,11 +83,105 @@ export function starWallpaper() {
     for (const [x, y] of [[30, 190], [260, 300], [480, 260], [190, 40], [400, 420], [250, 480], [110, 230]]) {
       g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill();
     }
-  });
-}
+  },
+  stripes(g) {
+    g.fillStyle = '#e6e0d4';
+    g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = '#cfc7b6';
+      g.fillRect(i * 128, 0, 56, 512);
+      g.fillStyle = '#f6f1e4';
+      g.fillRect(i * 128 + 74, 0, 5, 512);
+      g.fillRect(i * 128 + 104, 0, 5, 512);
+    }
+  },
+  damask(g) {
+    g.fillStyle = '#dcd6cb';
+    g.fillRect(0, 0, 512, 512);
+    const motif = (x: number, y: number) => {
+      for (const s of [-1, 1]) for (const [dx, dy, rx, ry, a] of [[26, 0, 13, 38, 0.5], [44, 40, 9, 30, 1.0], [17, -48, 9, 28, -0.35], [30, 70, 7, 22, 0.2]]) {
+        g.beginPath();
+        g.ellipse(x + s * dx, y + dy, rx, ry, s * a, 0, 7);
+        g.fill();
+      }
+      g.beginPath(); g.ellipse(x, y - 12, 10, 32, 0, 0, 7); g.fill();
+      g.beginPath(); g.arc(x, y + 48, 9, 0, 7); g.fill();
+    };
+    g.fillStyle = '#f3eee2';
+    for (const [x, y] of [[128, 128], [384, 384], [384, -128], [384, 640], [-128, 384], [640, 128]]) motif(x, y);
+    g.fillStyle = '#c9c1b3';
+    for (const [x, y] of [[384, 128], [128, 384]]) { g.beginPath(); g.ellipse(x, y, 9, 15, 0, 0, 7); g.fill(); }
+  },
+  leaves(g) {
+    g.fillStyle = '#e2e4da';
+    g.fillRect(0, 0, 512, 512);
+    const rnd = makeRng(19);
+    for (let i = 0; i < 30; i++) {
+      const x = rnd() * 512, y = rnd() * 512, a = rnd() * 6.28, c = ['#c6cfbb', '#f3f4ea', '#b9c4ae'][i % 3];
+      for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) {
+        g.save();
+        g.translate(x + ox, y + oy);
+        g.rotate(a);
+        g.fillStyle = c;
+        for (let k = -2; k <= 2; k++) { g.beginPath(); g.ellipse(k * 11, k % 2 ? 10 : -10, 15, 6, k % 2 ? 0.7 : -0.7, 0, 7); g.fill(); }
+        g.restore();
+      }
+    }
+  },
+  dots(g) {
+    g.fillStyle = '#ece4e2';
+    g.fillRect(0, 0, 512, 512);
+    g.fillStyle = '#fffaf5';
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.beginPath(); g.arc(x * 64 + (y % 2 ? 48 : 16), y * 64 + 32, 9, 0, 7); g.fill(); }
+  },
+  plain(g) {
+    g.fillStyle = '#e4e2dc';
+    g.fillRect(0, 0, 512, 512);
+    const rnd = makeRng(2);
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,.12)' : 'rgba(120,110,100,.06)';
+      g.fillRect(rnd() * 512, rnd() * 512, 20 + rnd() * 50, 2 + rnd() * 5);
+    }
+  },
+};
+
+const cache = new Map<string, THREE.Texture>();
+const once = (key: string, make: () => THREE.Texture) => {
+  if (!cache.has(key)) cache.set(key, make());
+  return cache.get(key)!;
+};
+
+/** Near-white wallpapers, tinted by each room's wall colour. */
+export const wallpaper = (kind: Wallpaper) => once(`paper-${kind}`, () => canvasTexture(512, 512, PAPERS[kind]));
+
+/** One glazed tile with a grout border. */
+export const tileTexture = () => once('tile', () => canvasTexture(256, 256, (g) => {
+  g.fillStyle = '#6f6a64';
+  g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#efefef';
+  g.beginPath(); g.roundRect(5, 5, 246, 246, 9); g.fill();
+  const rnd = makeRng(31);
+  for (let i = 0; i < 34; i++) {
+    g.strokeStyle = `rgba(150,150,160,${0.04 + rnd() * 0.08})`;
+    g.lineWidth = 1 + rnd() * 5;
+    const y = rnd() * 256;
+    g.beginPath(); g.moveTo(8, y); g.bezierCurveTo(80, y + rnd() * 60 - 30, 160, y + rnd() * 60 - 30, 248, y + rnd() * 80 - 40); g.stroke();
+  }
+}));
+
+export const carpetTexture = () => once('carpet', () => canvasTexture(256, 256, (g) => {
+  g.fillStyle = '#dcdcdc';
+  g.fillRect(0, 0, 256, 256);
+  const rnd = makeRng(47);
+  for (let i = 0; i < 5200; i++) {
+    const v = 175 + rnd() * 80;
+    g.fillStyle = `rgba(${v},${v},${v},.55)`;
+    g.fillRect(rnd() * 256, rnd() * 256, 2.5, 2.5);
+  }
+}));
 
 /** Flashlight cookie: hot centre, faint reflector rings, soft edge. */
-export function flashlightCookie() {
+export const flashlightCookie = () => once('cookie', () => {
   const t = canvasTexture(256, 256, (g) => {
     const grad = g.createRadialGradient(128, 128, 0, 128, 128, 128);
     grad.addColorStop(0, '#fff');
@@ -104,4 +197,4 @@ export function flashlightCookie() {
   });
   t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
-}
+});

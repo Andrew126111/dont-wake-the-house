@@ -1,12 +1,22 @@
 export interface Collider {
   x0: number; x1: number;
   y0: number; y1: number;
+  /** Things you can see past, such as railings and glass. */
+  seeThrough?: boolean;
   z0: number; z1: number;
+  /** Doors, which route planning ignores because people can open them. */
+  moving?: boolean;
 }
 
 /** Axis-aligned boxes with height, so the player can crawl under beds and tables. */
 export class CollisionWorld {
   readonly boxes: Collider[] = [];
+  /** Goes up whenever a moving part changes, so cached queries know to refresh. */
+  version = 0;
+
+  touch() {
+    this.version++;
+  }
 
   add(c: Collider): Collider {
     this.boxes.push(c);
@@ -22,6 +32,30 @@ export class CollisionWorld {
   /** True if an upright cylinder overlaps nothing. */
   isFree(x: number, z: number, r: number, y0: number, y1: number) {
     return !this.boxes.some((b) => b.y1 > y0 && b.y0 < y1 && CollisionWorld.hits(b, x, z, r));
+  }
+
+  /** Distance along the segment to the first solid box, or Infinity. */
+  raycast(ax: number, ay: number, az: number, bx: number, by: number, bz: number, sightOnly = false) {
+    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    let best = Infinity;
+    for (const b of this.boxes) {
+      if (sightOnly && b.seeThrough) continue;
+      let t0 = 0, t1 = 1;
+      let miss = false;
+      for (const [o, d, lo, hi] of [[ax, dx, b.x0, b.x1], [ay, dy, b.y0, b.y1], [az, dz, b.z0, b.z1]] as const) {
+        if (Math.abs(d) < 1e-9) {
+          if (o < lo || o > hi) { miss = true; break; }
+          continue;
+        }
+        let p = (lo - o) / d, q = (hi - o) / d;
+        if (p > q) [p, q] = [q, p];
+        if (p > t0) t0 = p;
+        if (q < t1) t1 = q;
+        if (t0 > t1) { miss = true; break; }
+      }
+      if (!miss && t0 < best) best = t0;
+    }
+    return best === Infinity ? Infinity : best * Math.hypot(dx, dy, dz);
   }
 
   /** Height of the lowest underside above a crawling player, or Infinity. */

@@ -24,20 +24,23 @@ export const lightField = {
   uFlashPower: { value: 0 },
 };
 
-/** Register the windows of these rooms that moonlight can actually enter. */
-export function setMoonWindows(rooms: RoomDef[]) {
+/** Pick the nearest windows that moonlight can actually enter. */
+export function setMoonWindows(rooms: RoomDef[], eye: THREE.Vector3, open: Map<string, number>) {
   const dir = lightField.uMoonDir.value;
   let n = 0;
-  for (const r of rooms)
-    for (const o of r.openings) {
-      if (o.kind !== 'window' || n >= MAX_WINDOWS) continue;
+  const near = rooms.flatMap((r) => r.openings.map((o) => ({ r, o, d: Math.hypot((r.x0 + r.x1) / 2 - eye.x, (r.floorY - eye.y + 1) * 1.5, (r.z0 + r.z1) / 2 - eye.z) })));
+  near.sort((a, b) => a.d - b.d);
+  for (const { r, o } of near) {
+    if (o.kind !== 'window' || n >= MAX_WINDOWS) continue;
+      const gap = open.get(o.id) ?? 1;
+      if (gap < 0.05) continue;
       const alongX = o.wall === 'n' || o.wall === 's';
       const entering = { n: dir.z, s: -dir.z, w: dir.x, e: -dir.x }[o.wall];
       if (entering < 0.1) continue;
       const plane = { n: r.z0, s: r.z1, w: r.x0, e: r.x1 }[o.wall];
       const y = r.floorY + (o.bottom + o.top) / 2;
       lightField.uWinPos.value[n].set(alongX ? o.at : plane, y, alongX ? plane : o.at, alongX ? 1 : 0);
-      lightField.uWinSize.value[n].set(o.width / 2, (o.top - o.bottom) / 2, ...(o.panes ?? [1, 1]));
+      lightField.uWinSize.value[n].set((o.width / 2) * gap, (o.top - o.bottom) / 2, ...(o.panes ?? [1, 1]));
       lightField.uRoomMin.value[n].set(r.x0 + HALF_WALL, r.floorY, r.z0 + HALF_WALL);
       lightField.uRoomMax.value[n].set(r.x1 - HALF_WALL, r.floorY + r.height, r.z1 - HALF_WALL);
       n++;
