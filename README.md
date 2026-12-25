@@ -1,5 +1,7 @@
 # Don't Wake the House
 
+**[Play it in your browser](https://andrew126111.github.io/dont-wake-the-house/)** (needs a keyboard and mouse)
+
 It is 2:00 am on Christmas morning. You want one look at the presents. Everybody is asleep, the house feels wrong, and you are fairly sure you closed that door.
 
 A first-person stealth game with a cozy-horror mood, played in the browser. Built with Three.js, TypeScript and Vite. Every model, texture and sound is made in code, so there are no asset files to download.
@@ -107,4 +109,4 @@ A frame costs about 6 ms on an Apple M2 at 1920 x 1140, against a budget of 16.7
 
 ## Publishing
 
-[`pages.yml`](.github/workflows/pages.yml) tests and builds every push. To publish to GitHub Pages, set Pages to use GitHub Actions in the repository settings, then run the workflow by hand. To publish on every push, add a repository variable `PUBLISH` with the value `true`.
+Every push to `main` is tested, built and published to [the live game](https://andrew126111.github.io/dont-wake-the-house/) by [`pages.yml`](.github/workflows/pages.yml). If a test or the build fails, the live game stays as it was.

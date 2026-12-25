@@ -1,5 +1,5 @@
-# Tests and builds every push. Publishes to GitHub Pages only when started by hand,
-# or when the repository variable PUBLISH is set to "true".
+# Every push to main is tested, built and published to GitHub Pages.
+# If a test or the build fails, the live game stays as it was.
 name: Build and publish
 
 on:
@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false # let a publish finish; the newest push goes next
 
 jobs:
   build:
@@ -32,7 +32,6 @@ jobs:
 
   publish:
     needs: build
-    if: github.event_name == 'workflow_dispatch' || vars.PUBLISH == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
