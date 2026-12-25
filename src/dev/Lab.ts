@@ -75,6 +75,23 @@ export class Lab extends Bot {
     input.takeLook = real;
     return { t, snaps, tapes: p.tape, opened: p.opened > 0 };
   }
+  /** Stand somewhere, facing a point. */
+  stand(x: number, y: number, z: number, at: [number, number, number]) {
+    const pl = this.s.player;
+    pl.place(x, y, z, Math.atan2(-(at[0] - x), -(at[2] - z)), Math.atan2(at[1] - y - 1.12, Math.hypot(at[0] - x, at[2] - z)));
+    this.sim(0.05);
+  }
+  /** Force one strange thing, if its moment is right. */
+  scare(id: string) {
+    const d = this.s.director as unknown as { scenes: { id: string; ready(): boolean; start(): void }[]; now: unknown; t: number; played: string[] };
+    const s = d.scenes.find((x) => x.id === id)!;
+    if (!s.ready()) return false;
+    d.played.push(id);
+    d.now = s;
+    d.t = 0;
+    s.start();
+    return true;
+  }
   draw() {
     this.s.family.beam.light.shadow.needsUpdate = true;
     this.a.pipeline.render(this.s.scene, this.a.camera, this.s.time);

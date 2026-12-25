@@ -20,6 +20,8 @@ export interface Look {
   beard?: number;
   glasses?: boolean;
   hat?: number;
+  /** Him: belly, buckle, fur, mittens and a sack. */
+  santa?: boolean;
   /** Chest and belly width. */
   build: number;
   head: number;
@@ -77,7 +79,7 @@ export class Humanoid {
   private parts: Record<string, THREE.Group> = {};
   private eyes: THREE.Object3D[] = [];
   private mouth!: THREE.Object3D;
-  private lit: Mobile;
+  readonly lit: Mobile;
   private L;
   private feet: [Foot, Foot];
   private last = v();
@@ -115,10 +117,33 @@ export class Humanoid {
     const add = (name: string, f: (k: Kit) => void) => { p[name] = lit.part(f); };
     add('pelvis', (k) => {
       k.box(0.2 * H * b * 0.95, 0.12 * H, 0.13 * H * b, 0, -0.06 * H, 0, l.bottoms, { bevel: 0.035 });
-      if (l.robe !== undefined) k.part(new THREE.CylinderGeometry(0.108 * H * b, 0.172 * H * b, 0.32 * H, 18, 3).scale(1, 1, 0.98), [0, -0.13 * H, 0.006 * H], l.robe).cyl(0.112 * H * b, 0.114 * H * b, 0.022 * H, 0, 0.008 * H, 0, l.trim, { scale: [1, 1, 0.9] }, 18).box(0.012, 0.2 * H, 0.01, 0.03 * H, -0.18 * H, 0.105 * H * b, l.trim, { rot: [0.12, 0, 0.05] });
+      if (l.santa) {
+        const fur = l.trim, w = H * b;
+        k.part(new THREE.CylinderGeometry(0.116 * w, 0.165 * w, 0.27 * H, 22, 3), [0, -0.105 * H, 0.006 * H], l.robe!);
+        for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; k.ball(0.033 * H, Math.sin(a) * 0.163 * w, -0.24 * H + (i % 2) * 0.006, Math.cos(a) * 0.163 * w + 0.006 * H, fur, { scale: [1.5, 0.85, 0.8], rot: [0, a, 0] }, 2); }
+        for (let i = 0; i < 6; i++) k.ball(0.021 * H, 0, -0.045 * H - i * 0.034 * H, (0.128 + i * 0.0085) * w, fur, { scale: [1.15, 1.45, 0.6] }, 2);
+      } else if (l.robe !== undefined) k.part(new THREE.CylinderGeometry(0.108 * H * b, 0.172 * H * b, 0.32 * H, 18, 3).scale(1, 1, 0.98), [0, -0.13 * H, 0.006 * H], l.robe).cyl(0.112 * H * b, 0.114 * H * b, 0.022 * H, 0, 0.008 * H, 0, l.trim, { scale: [1, 1, 0.9] }, 18).box(0.012, 0.2 * H, 0.01, 0.03 * H, -0.18 * H, 0.105 * H * b, l.trim, { rot: [0.12, 0, 0.05] });
     });
     add('chest', (k) => {
       const c = l.robe ?? l.top;
+      if (l.santa) {
+        const w = H * b, fur = l.trim;
+        k.ball(0.13 * w, 0, -0.035 * H, 0.012 * H, c, { scale: [1, 0.95, 0.98] }, 3).ball(0.118 * w, 0, 0.085 * H, 0, c, { scale: [1.02, 0.68, 0.78] }, 3);
+        // Belt and buckle.
+        k.cyl(0.127 * w, 0.13 * w, 0.036 * H, 0, -0.112 * H, 0.008 * H, 0x14100e, { surface: 'satin' }, 26);
+        const z = 0.14 * w;
+        for (const s of [-1, 1]) k.box(0.008 * H, 0.05 * H, 0.012, s * 0.027 * H, -0.119 * H, z, 0xd9a441, { surface: 'metal', bevel: 0.003 }).box(0.062 * H, 0.008 * H, 0.012, 0, -0.094 * H + (s - 1) * 0.0105 * H * 2 / 2, z, 0xd9a441, { surface: 'metal', bevel: 0.003 });
+        k.box(0.026 * H, 0.006 * H, 0.012, 0.006 * H, -0.098 * H, z + 0.004, 0xd9a441, { surface: 'metal', bevel: 0.002 });
+        for (let i = 0; i < 6; i++) { const y = -0.07 * H + i * 0.032 * H; k.ball(0.021 * H, 0, y, 0.012 * H + 0.127 * w * Math.sqrt(Math.max(0.4, 1 - ((y + 0.035 * H) / (0.17 * w)) ** 2)), fur, { scale: [1.15, 1.45, 0.6] }, 2); }
+        for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; k.ball(0.03 * H, Math.sin(a) * 0.062 * w, 0.142 * H, Math.cos(a) * 0.055 * w, fur, { scale: [1, 0.8, 1] }, 1); }
+        // The sack, over the left shoulder.
+        const sack = 0x6d4a2c;
+        k.ball(0.17 * H, -0.03 * H, -0.03 * H, -0.2 * H, sack, { scale: [1, 1.18, 0.82], rot: [0.12, 0, 0.12] }, 3).ball(0.1 * H, 0.07 * H, -0.09 * H, -0.22 * H, sack, {}, 2).ball(0.09 * H, -0.13 * H, 0.03 * H, -0.2 * H, sack, {}, 2);
+        k.part(new THREE.ConeGeometry(0.1 * H, 0.17 * H, 14, 1), [-0.065 * H, 0.15 * H, -0.14 * H], sack, { rot: [0.5, 0, 0.3] });
+        k.part(new THREE.TorusGeometry(0.034 * H, 0.008 * H, 6, 14), [-0.078 * H, 0.19 * H, -0.112 * H], 0xd9c08a, { rot: [Math.PI / 2 + 0.5, 0, 0.3] });
+        k.box(0.055 * H, 0.055 * H, 0.055 * H, 0.0, 0.11 * H, -0.2 * H, 0x2f6f5a, { rot: [0.4, 0.5, 0.2] }).box(0.057 * H, 0.012 * H, 0.057 * H, 0.0, 0.132 * H, -0.196 * H, 0xd9a441, { rot: [0.4, 0.5, 0.2] });
+        return;
+      }
       k.part(new THREE.CylinderGeometry(0.1 * H * b, 0.105 * H * b, 0.2 * H, 14, 1).scale(1, 1, 0.72), [0, 0.0, 0], c).ball(0.112 * H * b, 0, 0.1 * H, 0, c, { scale: [1.08, 0.62, 0.72] }, 2);
       k.box(0.03 * H, 0.18 * H, 0.012, 0, -0.06 * H, 0.074 * H * b, l.top, { bevel: 0.003 });
       for (let i = 0; i < 4; i++) k.ball(0.007, 0, -0.04 * H + i * 0.045 * H, 0.08 * H * b, l.trim, {}, 1);
@@ -130,6 +155,20 @@ export class Humanoid {
       const side = s === 'L' ? -1 : 1;
       add(`upper${s}`, (k) => k.cyl(0.03 * H, 0.036 * H, L.upper, 0, -L.upper, 0, l.robe ?? l.top, {}, 10).ball(0.041 * H, 0, 0, 0, l.robe ?? l.top, {}, 2).ball(0.03 * H, 0, -L.upper, 0, l.robe ?? l.top, {}, 1));
       add(`fore${s}`, (k) => {
+        if (l.santa) {
+          const glove = 0x1d1916, y = -L.fore;
+          k.cyl(0.036 * H, 0.032 * H, L.fore * 0.9, 0, y * 0.9, 0, l.top, {}, 12);
+          for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; k.ball(0.02 * H, Math.sin(a) * 0.03 * H, y * 0.9, Math.cos(a) * 0.03 * H, l.trim, {}, 1); }
+          k.ball(0.028 * H, 0, y - 0.022 * H, 0, glove, { scale: [0.95, 1.05, 0.72] }, 2);
+          // The right hand keeps one finger out, for later. The rest are curled.
+          for (let i = 0; i < 4; i++) {
+            const x = -side * (i - 1.5) * 0.0125 * H, point = side > 0 && i === 1;
+            if (point) k.cyl(0.0072 * H, 0.0085 * H, 0.056 * H, x, y - 0.094 * H, 0, glove, {}, 9).ball(0.0074 * H, x, y - 0.094 * H, 0, glove, {}, 2);
+            else k.ball(0.0115 * H, x, y - 0.044 * H, 0.004 * H, glove, { scale: [0.85, 1, 1.1] }, 2).ball(0.0095 * H, x, y - 0.036 * H, 0.018 * H, glove, {}, 1);
+          }
+          k.ball(0.011 * H, side * -0.024 * H, y - 0.022 * H, 0.012 * H, glove, { scale: [0.9, 1.9, 0.9], rot: [-0.5, 0, side * -0.4] }, 2);
+          return;
+        }
         k.cyl(0.028 * H, 0.03 * H, L.fore * 0.86, 0, -L.fore * 0.86, 0, l.top, {}, 10).cyl(0.032 * H, 0.032 * H, 0.02 * H, 0, -L.fore * 0.88, 0, l.trim, {}, 10);
         k.box(0.036 * H, 0.045 * H, 0.022 * H, 0, -L.fore - 0.03 * H, 0, l.skin, { bevel: 0.008 });
         for (let i = 0; i < 4; i++) k.box(0.0085 * H, 0.036 * H, 0.012 * H, (i - 1.5) * 0.0095 * H, -L.fore - 0.062 * H, 0.004, l.skin, { bevel: 0.004, rot: [-0.2, 0, 0] });
@@ -137,8 +176,8 @@ export class Humanoid {
       });
       const leg = (l.robe === undefined ? 0.043 : 0.034) * H;
       add(`thigh${s}`, (k) => k.cyl(leg, leg * 1.2, L.thigh, 0, -L.thigh, 0, l.bottoms, {}, 10).ball(leg, 0, -L.thigh, 0, l.bottoms, {}, 1));
-      add(`shin${s}`, (k) => { k.cyl(0.032 * H, 0.043 * H, L.shin, 0, -L.shin, 0, l.bottoms, {}, 10).cyl(0.036 * H, 0.036 * H, 0.016 * H, 0, -L.shin * 0.99, 0, l.trim, {}, 10); });
-      add(`foot${s}`, (k) => k.box(0.052 * H, 0.018 * H, 0.145 * H, 0, -L.ankle, 0.025 * H, l.trim, { bevel: 0.008 }).box(0.052 * H, 0.032 * H, 0.085 * H, 0, -L.ankle + 0.014 * H, 0.052 * H, l.shoes, { bevel: 0.014 }).ball(0.026 * H, 0, -0.006 * H, -0.01 * H, l.skin, {}, 1));
+      add(`shin${s}`, (k) => { if (l.santa) { k.cyl(0.044 * H, 0.05 * H, L.shin * 0.96, 0, -L.shin, 0, l.shoes, { surface: 'satin' }, 14); for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; k.ball(0.021 * H, Math.sin(a) * 0.044 * H, -L.shin * 0.08, Math.cos(a) * 0.044 * H, l.trim, {}, 1); } return; } k.cyl(0.032 * H, 0.043 * H, L.shin, 0, -L.shin, 0, l.bottoms, {}, 10).cyl(0.036 * H, 0.036 * H, 0.016 * H, 0, -L.shin * 0.99, 0, l.trim, {}, 10); });
+      add(`foot${s}`, (k) => l.santa ? k.box(0.066 * H, 0.05 * H, 0.15 * H, 0, -L.ankle, 0.03 * H, l.shoes, { surface: 'satin', bevel: 0.03 }).ball(0.046 * H, 0, 0.002 * H, -0.006 * H, l.shoes, { surface: 'satin' }, 2) : k.box(0.052 * H, 0.018 * H, 0.145 * H, 0, -L.ankle, 0.025 * H, l.trim, { bevel: 0.008 }).box(0.052 * H, 0.032 * H, 0.085 * H, 0, -L.ankle + 0.014 * H, 0.052 * H, l.shoes, { bevel: 0.014 }).ball(0.026 * H, 0, -0.006 * H, -0.01 * H, l.skin, {}, 1));
     }
     add('torch', (k) => k.cyl(0.02, 0.018, 0.17, 0, -0.085, 0, 0x2c2f36, { surface: 'metal' }, 12).cyl(0.034, 0.021, 0.05, 0, 0.08, 0, 0x2c2f36, { surface: 'metal' }, 14).cyl(0.03, 0.03, 0.004, 0, 0.13, 0, 0xfff0cc, { surface: 'glow', boost: 3 }, 14));
     // Eyelids and mouth move, so they stay separate.
@@ -151,7 +190,7 @@ export class Humanoid {
     }
     this.mouth = lit.part((k) => k.box(0.03 * H, 0.012 * H, 0.008, 0, -0.006 * H, 0, 0x5a2320, { bevel: 0.003 }));
     this.mouth.position.set(0, -0.036 * H * l.head, 0.069 * H * l.head);
-    if (l.beard === undefined || l.beard !== 0xf4f1ea) p.head.add(this.mouth);
+    if (!l.santa) p.head.add(this.mouth);
   }
 
   private face(k: Kit) {
@@ -162,17 +201,28 @@ export class Humanoid {
     if (l.hairStyle !== 'none') {
       k.part(new THREE.SphereGeometry(r * 1.06, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), [0, r * 0.1, -r * 0.1], h, { rot: [-0.45, 0, 0] });
       // Bed hair.
-      const n = l.hairStyle === 'short' ? 9 : 5;
+      const n = l.hat !== undefined ? 0 : l.hairStyle === 'short' ? 9 : 5;
       for (let i = 0; i < n; i++) k.part(new THREE.ConeGeometry(r * 0.17, r * 0.5, 5), [Math.sin(i * 2.1) * r * 0.55, r * (0.98 + (i % 3) * 0.06), Math.cos(i * 1.7) * r * 0.45 - r * 0.15], h, { rot: [Math.cos(i * 3) * 0.7, i, Math.sin(i * 2.1) * 0.7] });
       if (l.hairStyle === 'bun') k.ball(r * 0.46, 0, r * 0.85, -r * 0.72, h, {}, 2).part(new THREE.TorusGeometry(r * 0.32, r * 0.08, 6, 14), [0, r * 0.62, -r * 0.58], l.trim, { rot: [0.9, 0, 0] });
       if (l.hairStyle === 'braids') for (const s of [-1, 1]) for (let i = 0; i < 5; i++) k.ball(r * (0.27 - i * 0.025), s * r * 0.95, -r * (0.2 + i * 0.32), -r * 0.1, i === 4 ? l.trim : h, {}, 1);
     }
-    if (l.beard !== undefined) {
+    if (l.santa) {
+      // Cheeks, and a beard in overlapping curls, longest in the middle.
+      for (const s of [-1, 1]) k.ball(r * 0.27, s * r * 0.5, -r * 0.16, r * 0.72, 0xe08f78, { scale: [1, 0.85, 0.7] }, 2);
+      for (let row = 0; row < 5; row++) for (let i = 0; i < 7 - row; i++) {
+        const u = (i - (6 - row) / 2) / 3, a = u * 1.35;
+        k.ball(r * (0.33 - row * 0.012), Math.sin(a) * r * (0.92 - row * 0.09), -r * (0.42 + row * 0.3) + Math.abs(u) * r * 0.3, Math.cos(a) * r * (0.72 + row * 0.03) + r * 0.08, l.beard!, { scale: [0.85, 1.25, 0.8], rot: [0, a, u * 0.5] }, 2);
+      }
+      for (const s of [-1, 1]) k.ball(r * 0.25, s * r * 0.25, -r * 0.36, r * 0.98, l.beard!, { scale: [1.35, 0.62, 0.6], rot: [0, s * 0.3, -s * 0.35] }, 2).ball(r * 0.14, s * r * 0.55, -r * 0.44, r * 0.86, l.beard!, { scale: [1.3, 0.6, 0.6], rot: [0, s * 0.5, s * 0.3] }, 2);
+      // Half-moon glasses, low on the nose.
+      for (const s of [-1, 1]) k.part(new THREE.TorusGeometry(r * 0.2, r * 0.022, 6, 16, Math.PI), [s * r * 0.36, -r * 0.0, r * 1.02], 0xd9a441, { surface: 'metal', rot: [0, 0, Math.PI] }).box(r * 0.4, r * 0.035, r * 0.03, s * r * 0.36, -r * 0.0, r * 1.02, 0xd9a441, { surface: 'metal', bevel: 0 }).box(r * 0.025, r * 0.025, r * 0.95, s * r * 0.7, r * 0.0, r * 0.52, 0xd9a441, { surface: 'metal', bevel: 0 });
+      k.box(r * 0.34, r * 0.03, r * 0.03, 0, r * 0.01, r * 1.06, 0xd9a441, { surface: 'metal', bevel: 0 });
+    } else if (l.beard !== undefined) {
       const big = l.beard === 0xf4f1ea;
       k.ball(r * (big ? 0.85 : 0.72), 0, -r * (big ? 0.75 : 0.42), r * (big ? 0.42 : 0.3), l.beard, { scale: big ? [0.95, 1.15, 0.7] : [1.06, 0.72, 0.86] }, 2);
       for (const s of [-1, 1]) k.box(r * 0.45, r * 0.16, r * 0.16, s * r * 0.24, -r * 0.33, r * 0.95, l.beard, { rot: [0, s * 0.25, -s * 0.22], bevel: 0.008 });
     }
-    if (l.glasses) for (const s of [-1, 1]) k.part(new THREE.TorusGeometry(r * 0.24, r * 0.03, 6, 16), [s * r * 0.38, r * 0.1, r * 0.98], 0x23262d, { surface: 'satin' }).box(r * 0.03, r * 0.03, r * 0.9, s * r * 0.78, r * 0.12, r * 0.5, 0x23262d, { bevel: 0 });
+    if (l.glasses && !l.santa) for (const s of [-1, 1]) k.part(new THREE.TorusGeometry(r * 0.24, r * 0.03, 6, 16), [s * r * 0.38, r * 0.1, r * 0.98], 0x23262d, { surface: 'satin' }).box(r * 0.03, r * 0.03, r * 0.9, s * r * 0.78, r * 0.12, r * 0.5, 0x23262d, { bevel: 0 });
     if (l.hat !== undefined) k.part(new THREE.TorusGeometry(r * 0.88, r * 0.2, 8, 20), [0, r * 0.42, -r * 0.04], 0xf4f1ea, { rot: [Math.PI / 2 - 0.15, 0, 0] }).part(new THREE.ConeGeometry(r * 0.85, r * 1.5, 14), [0, r * 1.1, -r * 0.2], l.hat, { rot: [-0.35, 0, 0.1] }).part(new THREE.ConeGeometry(r * 0.4, r * 1.1, 10), [r * 0.32, r * 1.45, -r * 0.75], l.hat, { rot: [-1.9, 0, -0.5] }).ball(r * 0.22, r * 0.5, r * 1.1, -r * 1.2, 0xf4f1ea, {}, 2);
   }
 
@@ -355,7 +405,7 @@ export class Humanoid {
       if (want) this.hand[i].lerp(want, 1 - Math.exp(-dt * 12));
       const target = want || this.reachK[i] > 0.02 ? rest.lerp(this.hand[i], this.reachK[i]) : rest;
       if (!want) this.hand[i].copy(target);
-      const elbow = v(), pole = v().copy(back).multiplyScalar(-0.6).addScaledVector(chestF, -0.8).addScaledVector(side, sd * (0.35 + this.hipsNow * 1.6));
+      const elbow = v(), raise = i && this.look.santa ? this.reachK[i] : 0, pole = v().copy(back).multiplyScalar(-0.6 - raise).addScaledVector(chestF, -0.8 * (1 - raise)).addScaledVector(side, sd * (0.35 + this.hipsNow * 1.6 + raise * 0.35));
       bend(sh, target, L.upper, L.fore, pole, elbow);
       orient(p[`upper${n}`], sh, v().subVectors(elbow, sh), chestF);
       const fore = v().subVectors(target, elbow);

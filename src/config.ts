@@ -126,6 +126,11 @@ export const CONFIG = {
   /** 2:00 to 6:00 am. */
   clock: { start: 120, end: 360, secondsPerMinute: 3.75 },
   items: { throwSpeed: 6.4, gravity: 9.8, oilUses: 3, batteryCharge: 0.6, treatCalm: 120 },
+  horror: {
+    /** Quiet minutes at the start, then the shortest and longest pause between strange things. */
+    first: 38,
+    gap: [26, 58] as const,
+  },
   present: {
     /** Noise of a good rattle, of peeling, and of a strip tearing. */
     shake: 2.6, hiss: 0.9, snap: 6.5,

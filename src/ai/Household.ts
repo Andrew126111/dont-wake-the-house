@@ -33,6 +33,9 @@ export class Household {
   danger = 0;
   onCaught: (by: Parent) => void = () => {};
   protected world: World;
+  get nav() {
+    return this.world.nav;
+  }
 
   constructor(readonly house: House, audio: AudioEngine, captions: Captions, foley: Foley, noise: NoiseSystem, items: Items, note: (t: string) => void, readonly kid: Visible) {
     const nav = new NavGrid(house, 0.22, 1.7);

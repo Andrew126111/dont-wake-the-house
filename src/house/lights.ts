@@ -50,7 +50,7 @@ export class LightSet {
     return l;
   }
 
-  private write(i: number, l: RoomLight) {
+  write(i: number, l: RoomLight) {
     const k = l.output;
     this.uRLPos.value[i].set(l.pos.x, l.pos.y, l.pos.z, l.range);
     this.uRLCol.value[i].set(l.color.r * k, l.color.g * k, l.color.b * k);

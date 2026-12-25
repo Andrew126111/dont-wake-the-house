@@ -122,7 +122,7 @@ export class App {
     else if (!this.started) s.titleCamera(s.time);
     if (this.playing || !this.started) s.ambient(dt, this.canvas.height);
     this.hud.update(this.playing ? dt : 0, s);
-    const p = CONFIG.post, d = this.playing ? s.family.danger : 0;
+    const p = CONFIG.post, d = this.playing ? s.danger : 0;
     this.pipeline.setLook({ vignette: p.vignette + d * p.dangerVignette, grain: this.settings.values.grain ? p.grain + d * p.dangerGrain : 0 });
     this.input.endFrame();
     this.pipeline.render(s.scene, this.camera, s.time);

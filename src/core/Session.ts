@@ -7,6 +7,7 @@ import { Foley } from '../audio/Foley';
 import { Nerves } from '../audio/Nerves';
 import { CONFIG } from '../config';
 import { Night } from '../flow/Night';
+import { Director } from '../horror/Director';
 import { Presents } from '../flow/Presents';
 import { Secrets } from '../flow/Secrets';
 import { setMoonWindows } from '../fx/lightField';
@@ -60,11 +61,14 @@ export class Session {
   readonly secrets: Secrets;
   readonly night: Night;
   readonly nerves: Nerves;
+  readonly director: Director;
   /** Set once the night is over one way or another. */
   ending: { how: EndKind; t: number; by?: Parent; told: boolean } | null = null;
   /** Seconds since the title appeared, and seconds of actual play. */
   time = 0;
   played = 0;
+  /** 0..1, everything frightening at once, for the edges of the screen. */
+  danger = 0;
   /** Off turns the two real frights into quiet ones. */
   jumpScares = true;
   /** Screen darkness for quick transitions, 0 clear to 1 black. */
@@ -105,9 +109,11 @@ export class Session {
     };
     this.night = new Night(this.house, this.player, this.family, this.flashlight, this.presents, this.secrets, audio);
     this.night.onNote = note;
-    this.night.onBed = () => { this.ending = { how: this.night.ending, t: 0, told: false }; };
+    this.night.onBed = () => { this.ending = { how: this.night.ending, t: 0, told: false }; if (this.night.ending === 'secret') this.director.farewell(); };
     this.night.onLate = () => { if (!this.ending) { this.ending = { how: 'late', t: 0, told: false }; this.presents.stop(); audio.play('chime', { gain: 0.6 }); captions.say('An alarm clock rings upstairs', null, { seconds: 4 }); } };
     this.nerves = new Nerves(audio);
+    this.director = new Director(this.house, this.player, audio, captions, this.foley, this.noise, this.family.nav, this.nerves, this.secrets, this.presents, note);
+    this.scene.add(this.director.object);
     this.interaction = new Interaction(this.house, this.player, (d) => this.tryLock(d));
     this.wire();
 
@@ -333,7 +339,11 @@ export class Session {
     this.flashlight.update(dt, this.services.camera, this.hands.torchTip);
     this.house.setClock(this.minutes);
     this.foley.clock(this.minutes);
-    this.nerves.update(dt, this.family.danger, !!this.hiding.hidden, player.moveAmount);
+    const danger = Math.max(this.family.danger, this.director.dread);
+    this.director.jumpScares = this.jumpScares;
+    this.director.update(dt, this.family.danger > 0.45 || !!this.presents.peeling || !!this.ending, this.seen);
+    this.danger = danger;
+    this.nerves.update(dt, danger, !!this.hiding.hidden, player.moveAmount);
   }
 
   /** Keep the world alive; also runs behind the title. */

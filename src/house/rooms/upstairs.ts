@@ -57,7 +57,7 @@ function kidRoom(kit: Kit) {
   B.drawing(kit.at(1.95, 0.08, 0, 1.55), 'tree', -0.06);
   B.drawing(kit.at(1.72, 4.12, Math.PI, 1.25), 'santa', 0.04);
 
-  const horse = kit.prop(4.5, 0, 2.13, (k) => D.rockingHorse(k), HALF);
+  const horse = kit.at(0, 0).prop(4.5, 0, 2.13, (k) => D.rockingHorse(k), HALF);
   house.things.set('rocking-horse', horse);
   kit.at(4.5, 2.13, HALF).solid(0.56, 0.5, 0.24, 0, 0, 0);
   D.radiator(kit.at(0.15, 1.07, HALF));
@@ -159,8 +159,8 @@ function siblingRoom(kit: Kit) {
   box.box(0.2, 0.18, 0.2, 0, 0, 0, C.blue, { surface: 'satin' }).cyl(0.006, 0.006, 0.07, 0.13, 0.05, 0, C.brass, { surface: 'metal', rot: [0, 0, HALF] }, 6);
   for (const s of [-1, 1]) box.box(0.08, 0.08, 0.003, s * 0.04, 0.05, 0.101, C.mustard, { rot: [0, 0, 0.78], bevel: 0 });
   box.solid(0.22, 0.2, 0.22, 0, 0, 0);
-  house.things.set('jack-lid', kit.prop(11.45, 0.18, 4.05, (k) => k.box(0.2, 0.016, 0.2, 0, 0, -0.1, C.blue, { surface: 'satin' })));
-  const jack = kit.prop(11.45, 0.02, 3.95, (k) => {
+  house.things.set('jack-lid', kit.at(0, 0).prop(11.45, 0.18, 4.05, (k) => k.box(0.2, 0.016, 0.2, 0, 0, -0.1, C.blue, { surface: 'satin' })));
+  const jack = kit.at(0, 0).prop(11.45, 0.02, 3.95, (k) => {
     for (let i = 0; i < 7; i++) k.part(new THREE.TorusGeometry(0.04, 0.008, 5, 12), [0, i * 0.035, 0], C.steel, { surface: 'metal', rot: [HALF + 0.1, 0, 0] });
     k.ball(0.07, 0, 0.33, 0, C.white).ball(0.02, 0, 0.32, -0.07, C.red, {}, 1).part(new THREE.ConeGeometry(0.05, 0.13, 10), [0, 0.44, 0], C.red).ball(0.014, 0, 0.51, 0, C.mustard, {}, 1);
     for (const s of [-1, 1]) k.ball(0.012, s * 0.026, 0.35, -0.062, 0x101010, { surface: 'metal' }, 1).ball(0.032, s * 0.07, 0.34, 0.01, C.mustard, {}, 1);
