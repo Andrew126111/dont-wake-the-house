@@ -58,6 +58,27 @@ export class Lab extends Bot {
     keep.decompose(c.position, c.quaternion, c.scale);
     c.updateMatrixWorld();
   }
+  /** Use something by its prompt, wherever it is. */
+  use(match: RegExp) {
+    const it = this.s.house.interactables.find((i) => match.test(i.prompt() ?? ''));
+    it?.use?.();
+    return it?.prompt() ?? !!it;
+  }
+  /** Peel the tape with a hand as steady as `skill` (1 perfect, 0 not steering at all). */
+  peel(skill = 1) {
+    const p = this.s.presents, input = this.a.input, real = input.takeLook.bind(input);
+    let snaps = 0, last = 0;
+    input.takeLook = () => (real(), [p.drift * 0.05 * skill, 0]);
+    this.key('KeyE', true);
+    const t = this.sim(120, () => { if (p.progress < last - 0.3 && p.progress > 0) snaps++; last = p.progress; return !p.peeling; });
+    this.key('KeyE', false);
+    input.takeLook = real;
+    return { t, snaps, tapes: p.tape, opened: p.opened > 0 };
+  }
+  draw() {
+    this.s.family.beam.light.shadow.needsUpdate = true;
+    this.a.pipeline.render(this.s.scene, this.a.camera, this.s.time);
+  }
   live() {
     this.a.step = this.frame;
   }

@@ -126,6 +126,14 @@ export const CONFIG = {
   /** 2:00 to 6:00 am. */
   clock: { start: 120, end: 360, secondsPerMinute: 3.75 },
   items: { throwSpeed: 6.4, gravity: 9.8, oilUses: 3, batteryCharge: 0.6, treatCalm: 120 },
+  present: {
+    /** Noise of a good rattle, of peeling, and of a strip tearing. */
+    shake: 2.6, hiss: 0.9, snap: 6.5,
+    /** Seconds per strip with a steady hand. */
+    seconds: 6,
+    /** How much the hand wanders, how fast mistakes grow, and how strongly the mouse corrects. */
+    tremble: 0.62, slip: 0.7, steer: 3.4,
+  },
   render: { maxPixelRatio: 1.5, fov: 72, near: 0.02, far: 90 },
   fx: { dust: 700, snow: 1600 },
 };

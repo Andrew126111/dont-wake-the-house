@@ -4,7 +4,11 @@ import type { Parent } from '../ai/Parent';
 import { Visible } from '../ai/Sight';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { Foley } from '../audio/Foley';
+import { Nerves } from '../audio/Nerves';
 import { CONFIG } from '../config';
+import { Night } from '../flow/Night';
+import { Presents } from '../flow/Presents';
+import { Secrets } from '../flow/Secrets';
 import { setMoonWindows } from '../fx/lightField';
 import { Dust, Snow } from '../fx/Particles';
 import { House } from '../house/House';
@@ -20,6 +24,7 @@ import { Hands } from '../player/Hands';
 import { Hiding } from '../player/Hiding';
 import { Player } from '../player/Player';
 import type { Captions } from '../ui/Captions';
+import type { EndKind, Report } from '../ui/Menu';
 import type { Input } from './Input';
 import { smoothstep } from './math';
 
@@ -33,9 +38,8 @@ export interface Services {
   captions: Captions;
   /** Short note at the top of the screen. */
   note: (text: string) => void;
-  onEnd: (how: Ending, who?: string) => void;
+  onEnd: (report: Report) => void;
 }
-export type Ending = 'caught' | 'home' | 'secret';
 
 /** One playthrough: the house and everybody in it. Thrown away and rebuilt on restart. */
 export class Session {
@@ -52,11 +56,17 @@ export class Session {
   readonly throwables: Throwables;
   readonly hiding: Hiding;
   readonly family: Household;
+  readonly presents: Presents;
+  readonly secrets: Secrets;
+  readonly night: Night;
+  readonly nerves: Nerves;
   /** Set once the night is over one way or another. */
-  ending: { how: Ending; t: number; by?: Parent; told: boolean } | null = null;
+  ending: { how: EndKind; t: number; by?: Parent; told: boolean } | null = null;
   /** Seconds since the title appeared, and seconds of actual play. */
   time = 0;
   played = 0;
+  /** Off turns the two real frights into quiet ones. */
+  jumpScares = true;
   /** Screen darkness for quick transitions, 0 clear to 1 black. */
   black = 0;
   private dust = new Dust();
@@ -84,6 +94,20 @@ export class Session {
     this.family = new Household(this.house, audio, captions, this.foley, this.noise, this.items, note, new Visible(this.house, this.player, this.flashlight, this.hiding));
     this.family.onCaught = (by) => this.caught(by);
     this.scene.add(this.family.object);
+    this.presents = new Presents(this.house, this.player, audio, this.noise);
+    this.presents.onNote = note;
+    this.secrets = new Secrets(this.house);
+    this.secrets.onFind = (_, text, n, of) => {
+      this.hands.touch();
+      for (const [i, r] of [1, 1.2599, 1.4983, 2].entries()) audio.play('celesta', { gain: 0.16, rate: r, delay: i * 0.13, bus: 'music' });
+      if (text) note(text);
+      note(`Secret ${n} of ${of}`);
+    };
+    this.night = new Night(this.house, this.player, this.family, this.flashlight, this.presents, this.secrets, audio);
+    this.night.onNote = note;
+    this.night.onBed = () => { this.ending = { how: this.night.ending, t: 0, told: false }; };
+    this.night.onLate = () => { if (!this.ending) { this.ending = { how: 'late', t: 0, told: false }; this.presents.stop(); audio.play('chime', { gain: 0.6 }); captions.say('An alarm clock rings upstairs', null, { seconds: 4 }); } };
+    this.nerves = new Nerves(audio);
     this.interaction = new Interaction(this.house, this.player, (d) => this.tryLock(d));
     this.wire();
 
@@ -236,6 +260,8 @@ export class Session {
     this.ending = { how: 'caught', t: 0, by, told: false };
     const { audio, captions } = this.services, { x, y, z } = by.rig.pos;
     by.fsm.go('catching');
+    this.presents.stop();
+    this.player.perch = null;
     this.interaction.drop();
     this.flashlight.on = false;
     const lamp = this.house.switches.find((s) => s.room === this.house.roomAt(x, y, z));
@@ -252,8 +278,23 @@ export class Session {
       this.player.lookTowards(Math.atan2(-(h.x - c.x), -(h.z - c.z)), Math.atan2(h.y - 0.12 - c.y, Math.hypot(h.x - c.x, h.z - c.z)));
       if (e.t > 0.9 && !e.told) { e.told = true; const l = e.by.setup.lines.caught; e.by.say('caught', l[Math.floor(Math.random() * l.length)]); }
       this.black = smoothstep(3.2, 4.6, e.t);
-      if (e.t > 5) { this.services.onEnd('caught', e.by.setup.name); e.t = -1e9; }
+      if (e.t > 5) this.over(e);
+      return;
     }
+    const late = e.how === 'late';
+    if (!late && !e.told && e.t > 2.4) { e.told = true; this.services.note('You pull the quilt up to your nose.'); }
+    this.black = late ? smoothstep(0.6, 2.4, e.t) : smoothstep(4.6, 7.4, e.t);
+    if (e.t > (late ? 3 : 8)) this.over(e);
+  }
+
+  private over(e: NonNullable<Session['ending']>) {
+    e.t = -1e9;
+    const m = Math.floor(this.minutes);
+    this.black = 1;
+    this.services.onEnd({
+      kind: e.how, who: e.by?.setup.name ?? '', clock: `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`,
+      played: this.played, noises: this.noise.count, closeCalls: this.family.closeCalls, secrets: this.secrets.report(),
+    });
   }
 
   /** Slow drifting view of the bedroom behind the title. */
@@ -269,7 +310,8 @@ export class Session {
   play(dt: number) {
     const { player, services: { input, audio, note } } = this;
     if (this.ending) this.finish(dt);
-    else this.played += dt;
+    else { this.played += dt; this.night.update(dt, this.minutes); }
+    if (!this.ending) this.presents.update(dt, input, this.family.danger);
     this.hands.object.visible = true;
     if (!this.ending && input.justPressed('KeyF') && this.flashlight.toggle()) { this.hands.press(); audio.play('torch', { gain: 0.35 }); this.noise.emit(player.pos, 0.6, 'torch'); }
     if (this.flashlight.battery <= 0 && this.items.spend('battery')) {
@@ -277,8 +319,8 @@ export class Session {
       audio.play('battery', { gain: 0.5 });
       note('You click in a fresh battery.');
     }
-    this.interaction.enabled = !player.gliding && !this.ending;
-    player.held = !!this.ending;
+    this.interaction.enabled = !player.gliding && !this.ending && !this.presents.peeling;
+    player.held = !!this.ending?.by || this.ending?.how === 'late' || !!this.presents.peeling;
     this.interaction.update(input);
     this.hands.gripping = !!this.interaction.held;
     if (this.throwables.held && !player.gliding && (input.justPressed('Mouse0') || input.justPressed('KeyG'))) this.letGo(CONFIG.items.throwSpeed, 1.5);
@@ -291,6 +333,7 @@ export class Session {
     this.flashlight.update(dt, this.services.camera, this.hands.torchTip);
     this.house.setClock(this.minutes);
     this.foley.clock(this.minutes);
+    this.nerves.update(dt, this.family.danger, !!this.hiding.hidden, player.moveAmount);
   }
 
   /** Keep the world alive; also runs behind the title. */
@@ -310,7 +353,7 @@ export class Session {
       setMoonWindows(ROOMS, camera.position, this.house.windowOpen);
     }
     this.updateMoonShadow(dt);
-    this.family.update(dt, this.seen);
+    this.family.update(dt, this.seen, this.played > 0);
   }
 
   private updateMoonShadow(dt: number) {
@@ -328,6 +371,7 @@ export class Session {
   }
 
   dispose() {
+    this.nerves.dispose();
     this.foley.dispose();
     this.services.audio.stopAll();
     this.services.captions.clear();

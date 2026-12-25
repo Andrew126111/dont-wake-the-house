@@ -52,6 +52,9 @@ export class Input {
     });
   }
 
+  /** From the settings menu. */
+  sensitivity = 1;
+
   /** Set by the game while the player is in control. */
   active = false;
 
@@ -75,7 +78,7 @@ export class Input {
     return this.crouchToggled || this.held('ControlLeft', 'ControlRight');
   }
   takeLook(): [number, number] {
-    const s = CONFIG.player.mouseSensitivity;
+    const s = CONFIG.player.mouseSensitivity * this.sensitivity;
     const out: [number, number] = [this.dx * s, this.dy * s];
     this.dx = this.dy = 0;
     return out;

@@ -81,12 +81,12 @@ export class Household {
     this.object.add(this.beam.light, this.beam.light.target);
   }
 
-  update(dt: number, seen: Set<RoomId>) {
+  update(dt: number, seen: Set<RoomId>, playing = true) {
     this.kid.update();
     // One worried grown-up at a time: the other mostly leaves it to them.
     this.dad.heed = this.mom.awake ? 0.3 : 1;
     this.mom.heed = this.dad.awake ? 0.25 : 1;
-    this.water -= dt;
+    if (playing) this.water -= dt;
     if (this.water <= 0 && this.mom.fsm.current === 'asleep' && this.dad.fsm.current === 'asleep' && this.mom.arousal < 0.1) {
       this.water = CONFIG.ai.mom.water[0] + Math.random() * (CONFIG.ai.mom.water[1] - CONFIG.ai.mom.water[0]) + 60;
       this.mom.errand = new WaterTrip(this.mom);

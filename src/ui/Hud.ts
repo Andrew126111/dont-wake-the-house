@@ -1,16 +1,5 @@
 import type { Session } from '../core/Session';
 
-const CONTROLS: [string, string][] = [
-  ['W A S D', 'Move'],
-  ['Mouse', 'Look'],
-  ['Shift', 'Tiptoe'],
-  ['Ctrl or C', 'Crouch'],
-  ['Q and R', 'Lean'],
-  ['F', 'Flashlight'],
-  ['E', 'Interact'],
-  ['Hold E', 'Swing doors with the mouse'],
-  ['Click', 'Throw what you are carrying'],
-];
 const BARS = 14;
 
 const div = (cls: string, parent: HTMLElement) => {
@@ -22,7 +11,11 @@ const div = (cls: string, parent: HTMLElement) => {
 
 /** Everything drawn over the game while playing: prompts, noise meter, battery, pockets and notes. */
 export class Hud {
-  private card = document.createElement('button');
+  private goal: HTMLElement;
+  private hint: HTMLElement;
+  private peel: HTMLElement;
+  private marker: HTMLElement;
+  private tapes: HTMLElement[] = [];
   private play: HTMLElement;
   private black: HTMLElement;
   private battery: HTMLElement;
@@ -40,7 +33,7 @@ export class Hud {
   private notes: string[] = [];
   private peak = 0;
 
-  constructor(root: HTMLElement, onPlay: () => void) {
+  constructor(root: HTMLElement) {
     this.play = div('play', root);
     this.black = div('black', root);
     this.dot = div('dot', this.play);
@@ -66,27 +59,25 @@ export class Hud {
     this.battery.setAttribute('role', 'img');
     this.battery.append(this.fill);
     this.pockets = div('pockets', this.play);
-    this.card.className = 'card';
-    root.append(this.card);
-    this.card.addEventListener('click', onPlay);
-    this.showCard('title');
+    this.goal = div('goal', this.play);
+    this.hint = div('hint', this.play);
+    this.peel = div('peel', this.play);
+    const strips = div('strips', this.peel);
+    for (let i = 0; i < 3; i++) this.tapes.push(div('strip', strips));
+    const track = div('track', this.peel);
+    div('safe', track);
+    this.marker = div('marker', track);
+    div('peel-help', this.peel).innerHTML = 'Hold <kbd>E</kbd> to pull. Keep your hand in the middle with the mouse. <kbd>S</kbd> to stop.';
   }
 
-  showCard(kind: 'title' | 'paused' | 'caught', who = '') {
-    const keys = CONTROLS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-    this.card.innerHTML = `
-      <span class="time">${{ title: '2:00 am, Christmas morning', paused: 'Holding your breath', caught: `${who} found you` }[kind]}</span>
-      <span class="title">${{ title: 'Don’t Wake the House', paused: 'Paused', caught: 'Back to bed' }[kind]}</span>
-      <dl>${keys}</dl>
-      <span class="go">${{ title: 'Click to get out of bed', paused: 'Click to keep going', caught: 'Click to try again' }[kind]}</span>`;
-    this.card.classList.remove('hidden');
-    this.play.classList.remove('visible');
+  show(on: boolean) {
+    this.play.classList.toggle('visible', on);
   }
-
-  hideCard() {
-    this.card.classList.add('hidden');
-    this.card.blur();
-    this.play.classList.add('visible');
+  /** Between nights. */
+  reset() {
+    this.notes = [];
+    this.noteLeft = 0;
+    this.text(this.noteBox, '');
   }
 
   /** Queue a short message. */
@@ -105,7 +96,16 @@ export class Hud {
 
   update(dt: number, s: Session) {
     const { flashlight: f, noise } = s;
-    const text = s.hiding.closet ? 'Climb out' : s.player.gliding ? '' : (s.interaction.focus?.prompt() ?? '');
+    const pr = s.presents;
+    this.text(this.goal, s.ending ? '' : s.night.goal);
+    this.text(this.hint, s.ending || pr.peeling ? '' : s.night.hint);
+    this.peel.classList.toggle('visible', !!pr.peeling);
+    if (pr.peeling) {
+      this.marker.style.left = `${50 + pr.drift * 50}%`;
+      this.marker.classList.toggle('risky', Math.abs(pr.drift) > 0.6);
+      this.tapes.forEach((t, i) => t.style.setProperty('--done', String(i < pr.tape ? 1 : i === pr.tape ? pr.progress : 0)));
+    }
+    const text = pr.peeling || s.ending ? '' : s.hiding.closet ? 'Climb out' : s.player.gliding ? '' : (s.interaction.focus?.prompt() ?? '');
     this.text(this.prompt, text && `<kbd>E</kbd> ${text}`);
     this.dot.classList.toggle('active', !!text);
 
